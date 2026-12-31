@@ -25,7 +25,7 @@ const Kpi = ({
   trend?: ReactNode;
   icon: ReactNode;
 }) => (
-  <div className="flex min-w-0 items-end justify-between gap-3 bg-panel px-5 py-4">
+  <div className="flex min-w-0 items-end justify-between gap-3 bg-panel px-5 py-3.5">
    <div className="min-w-0">
     <dt className="flex items-center gap-1.5 text-ui font-medium text-ink-2">
       {icon}
@@ -107,8 +107,8 @@ export const KpiStrip = ({ themeCategory }: { themeCategory: string | null }) =>
       />
       <Kpi
         label="Most active"
-        trend={<Sparkline before={[]} values={activeTrend.map((d) => d.total)} color="var(--color-caution)" />}
-        icon={<MapPin size={14} className="text-caution" />}
+        trend={<Sparkline before={[]} values={activeTrend.map((d) => d.total)} color="var(--color-ink-3)" />}
+        icon={<MapPin size={14} className="text-ink-3" />}
         loading={loading}
         value={
           pulse?.most_active_country ? (
@@ -121,8 +121,8 @@ export const KpiStrip = ({ themeCategory }: { themeCategory: string | null }) =>
       />
       <Kpi
         label="Most hostile"
-        trend={<Sparkline before={[]} values={hostileTrend.map((d) => d.total)} color="var(--color-violet)" />}
-        icon={<Flame size={14} className="text-violet" />}
+        trend={<Sparkline before={[]} values={hostileTrend.map((d) => d.total)} color="var(--color-ink-3)" />}
+        icon={<Flame size={14} className="text-ink-3" />}
         loading={loading}
         value={
           pulse?.most_hostile_country ? (

@@ -149,11 +149,13 @@ export function popularPaint(isDark: boolean): NonNullable<CircleLayerSpecificat
 const WORLD_CENTER: [number, number] = [12, 24];
 
 /** Camera that shows every longitude once in a flat map of the given width. */
-export const worldView = (width: number, small = false) =>
-  small && width < 480
-    ? // On a phone, trade the empty Pacific for room where the countries are.
-      { center: [22, 27] as [number, number], zoom: Math.log2(width / 512) + 0.35 }
-    : { center: WORLD_CENTER, zoom: Math.log2(width / 512) };
+/** The small map trades empty ocean and Arctic for room where the countries are. */
+export const overviewView = (width: number) => ({
+  center: [width < 480 ? 26 : 18, 16] as [number, number],
+  zoom: Math.log2(width / 512) + (width < 480 ? 0.24 : 0.16),
+});
+
+export const worldView = (width: number) => ({ center: WORLD_CENTER, zoom: Math.log2(width / 512) });
 
 /** Past this zoom, country bubbles give way to the areas inside each country. */
 export const COUNTRY_MAX_ZOOM = 4.2;
@@ -194,14 +196,15 @@ export const countryRadius = (total: number, zoom: number) =>
   (LOW_RADIUS + ((Math.min(Math.sqrt(total), 60) - 1) / 59) * (HIGH_RADIUS - LOW_RADIUS)) * scaleAt(zoom);
 
 export function bubblePaint(isDark: boolean): NonNullable<CircleLayerSpecification['paint']> {
-  const { quiet, elevated, conflict, water } = mapPalette(isDark);
+  const { quiet, elevated, conflict, water, ink } = mapPalette(isDark);
   const score: ExpressionSpecification = ['coalesce', ['get', 'score'], 0];
   const color: ExpressionSpecification = ['case', ['>', score, 70], conflict, ['>', score, 50], elevated, quiet];
   return {
     'circle-color': color,
     'circle-radius': countrySize(LOW_RADIUS, HIGH_RADIUS),
-    'circle-stroke-width': 1,
-    'circle-stroke-color': water,
+    // Critical also gets an outline, so it never depends on telling red from orange.
+    'circle-stroke-width': ['case', ['>', score, 70], 2, 1],
+    'circle-stroke-color': ['case', ['>', score, 70], ink, water],
   };
 }
 
@@ -232,15 +235,18 @@ export const leaderPaint = (isDark: boolean): NonNullable<LineLayerSpecification
 
 export function bubbleLabelPaint(isDark: boolean): NonNullable<SymbolLayerSpecification['paint']> {
   const { ink, land } = mapPalette(isDark);
-  return { 'text-color': ink, 'text-halo-color': land, 'text-halo-width': 1.5 };
+  return { 'text-color': ink, 'text-halo-color': land, 'text-halo-width': 1.75 };
 }
 
-/** Swaps Mapbox's country names out while our own labels are showing. */
+/** Swaps Mapbox's country names out at the zooms where our own labels show. */
 export function showBaseCountryLabels(map: MapboxMap, everyZoom: boolean) {
-  if (!map.getLayer('country-label')) return;
-  map.setLayerZoomRange('country-label', everyZoom ? 1 : COUNTRY_MAX_ZOOM, 10);
-  // Over the heatmap they are orientation, not content.
-  map.setPaintProperty('country-label', 'text-opacity', everyZoom ? 0.7 : 1);
+  if (map.getLayer('country-label')) map.setLayerZoomRange('country-label', everyZoom ? 1 : COUNTRY_MAX_ZOOM, 10);
+}
+
+/** A heatmap needs a darker (or plainer) ground than the bubbles do. */
+export function setHeatmapGround(map: MapboxMap, isDark: boolean, active: boolean) {
+  if (map.getLayer('land')?.type !== 'background') return;
+  map.setPaintProperty('land', 'background-color', active && isDark ? '#2e2721' : mapPalette(isDark).land);
 }
 
 /**
@@ -250,7 +256,7 @@ export function showBaseCountryLabels(map: MapboxMap, everyZoom: boolean) {
 export function tuneBasemap(map: MapboxMap, isDark: boolean): boolean {
   const { land, water, space, label } = mapPalette(isDark);
   if (map.getLayer('land')?.type !== 'background' || map.getLayer('water')?.type !== 'fill') return false;
-  if (map.getPaintProperty('land', 'background-color') === land) return false;
+  if (map.getPaintProperty('water', 'fill-color') === water) return false;
 
   map.setPaintProperty('land', 'background-color', land);
   map.setPaintProperty('water', 'fill-color', water);

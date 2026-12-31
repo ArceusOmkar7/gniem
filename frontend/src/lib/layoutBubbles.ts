@@ -13,40 +13,79 @@ type Box = { left: number; right: number; top: number; bottom: number };
 type Label = { name: string; anchor: 'left' | 'right' | 'center' };
 
 const TILE = 512;
-const GAP = 3;
+const GAP = 4;
 const ITERATIONS = 90;
 /** Pull towards the true position on every step, so bubbles only move as far as they must. */
 const HOME_PULL = 0.04;
 
 const LINE_HEIGHT = 14;
 const CHAR_WIDTH = 6.7;
-const LABEL_GAP = 5;
+const LABEL_GAP = 6;
 /** How far from its bubble a label may sit. Past the first distance it gets a leader line. */
-const DISTANCES = [0, 14, 28, 44, 62];
+const DISTANCES = [0, 14, 28, 44];
 const DIRECTIONS = [0, 180, 90, 270, 45, 135, 315, 225, 20, 160, 200, 340, 65, 115, 245, 295].map((degrees) => (degrees * Math.PI) / 180);
 
-const toPixels = ([lon, lat]: number[], size: number): Pixel => {
-  const sin = Math.sin((lat * Math.PI) / 180);
-  return { x: ((lon + 180) / 360) * size, y: (0.5 - Math.log((1 + sin) / (1 - sin)) / (4 * Math.PI)) * size };
+/** Lon/lat to screen pixels and back. Both map shapes lay out on what is actually seen. */
+export type Projection = {
+  to: (lngLat: number[]) => Pixel;
+  from: (pixel: Pixel) => [number, number];
+  /** False for places on the far side of a globe, or so close to its edge that marks pile up. */
+  shows: (lngLat: number[]) => boolean;
 };
 
-const toLngLat = ({ x, y }: Pixel, size: number): [number, number] => [
-  (x / size) * 360 - 180,
-  (Math.atan(Math.sinh(Math.PI * (1 - (2 * y) / size))) * 180) / Math.PI,
-];
+const RAD = Math.PI / 180;
 
-const line = (from: Pixel, to: Pixel, size: number): Feature<LineString> => ({
+export function flatProjection(zoom: number): Projection {
+  const size = TILE * 2 ** zoom;
+  return {
+    to: ([lon, lat]) => {
+      const sin = Math.sin(lat * RAD);
+      return { x: ((lon + 180) / 360) * size, y: (0.5 - Math.log((1 + sin) / (1 - sin)) / (4 * Math.PI)) * size };
+    },
+    from: ({ x, y }) => [(x / size) * 360 - 180, Math.atan(Math.sinh(Math.PI * (1 - (2 * y) / size))) / RAD],
+    shows: () => true,
+  };
+}
+
+const GLOBE_LIMIT = Math.cos(66 * RAD);
+
+export function globeProjection(zoom: number, [lon0, lat0]: [number, number]): Projection {
+  const radius = (TILE * 2 ** zoom) / (2 * Math.PI) / Math.cos(lat0 * RAD);
+  const sin0 = Math.sin(lat0 * RAD);
+  const cos0 = Math.cos(lat0 * RAD);
+  const depth = ([lon, lat]: number[]) =>
+    sin0 * Math.sin(lat * RAD) + cos0 * Math.cos(lat * RAD) * Math.cos((lon - lon0) * RAD);
+  return {
+    to: ([lon, lat]) => ({
+      x: radius * Math.cos(lat * RAD) * Math.sin((lon - lon0) * RAD),
+      y: -radius * (cos0 * Math.sin(lat * RAD) - sin0 * Math.cos(lat * RAD) * Math.cos((lon - lon0) * RAD)),
+    }),
+    from: (pixel) => {
+      const x = pixel.x / radius;
+      const y = -pixel.y / radius;
+      const rho = Math.min(Math.hypot(x, y), 0.999);
+      if (rho === 0) return [lon0, lat0];
+      const c = Math.asin(rho);
+      const lat = Math.asin(Math.cos(c) * sin0 + (y * Math.sin(c) * cos0) / rho);
+      const lon = Math.atan2(x * Math.sin(c), rho * cos0 * Math.cos(c) - y * sin0 * Math.sin(c));
+      return [lon0 + lon / RAD, lat / RAD];
+    },
+    shows: (lngLat) => depth(lngLat) > GLOBE_LIMIT,
+  };
+}
+
+const line = (from: Pixel, to: Pixel, map: Projection): Feature<LineString> => ({
   type: 'Feature',
-  geometry: { type: 'LineString', coordinates: [toLngLat(from, size), toLngLat(to, size)] },
+  geometry: { type: 'LineString', coordinates: [map.from(from), map.from(to)] },
   properties: {},
 });
 
 const boxesOverlap = (a: Box, b: Box) => a.left < b.right && a.right > b.left && a.top < b.bottom && a.bottom > b.top;
 
-const boxHitsCircle = (box: Box, circle: Pixel & { r: number }) => {
+const boxHitsCircle = (box: Box, circle: Pixel & { r: number }, clearance: number) => {
   const dx = circle.x - Math.max(box.left, Math.min(circle.x, box.right));
   const dy = circle.y - Math.max(box.top, Math.min(circle.y, box.bottom));
-  return dx * dx + dy * dy < (circle.r + 1) ** 2;
+  return dx * dx + dy * dy < (circle.r + clearance) ** 2;
 };
 
 /** Shortest distance from a point to a segment. */
@@ -75,19 +114,31 @@ const segmentsCross = (a: Pixel, b: Pixel, c: Pixel, d: Pixel) =>
 /** Threat decides first, volume second. */
 const priority = ({ score, total }: CountryBubble) => (score ?? 0) * 100 + Math.sqrt(total);
 
-/**
- * @param minLabelScore below this threat score a country keeps its bubble but not
- *   its name; used where there is only room for the ones that matter most.
- */
-export function layoutBubbles(data: FeatureCollection<Point, CountryBubble>, zoom: number, minLabelScore = 0) {
-  const size = TILE * 2 ** zoom;
-  const nodes = data.features.map((feature) => {
-    const home = toPixels(feature.geometry.coordinates, size);
-    const { total, unusual } = feature.properties;
-    return { props: feature.properties, home, ...home, r: countryRadius(total, zoom) + (unusual ? UNUSUAL_RING : 0) };
-  });
+/** A label must be clearly closer to its own bubble than to any other. */
+const CLEARANCE = 4;
+const CLEARANCE_WITH_LEADER = 8;
 
-  for (let step = 0; step < ITERATIONS; step++) {
+/**
+ * @param zoom sizes the bubbles; `map` decides where they go.
+ * @param namesOnly skips the bubbles and centres each name on its country, for
+ *   use over the heatmap.
+ */
+export function layoutBubbles(
+  data: FeatureCollection<Point, CountryBubble>,
+  map: Projection,
+  zoom: number,
+  namesOnly = false
+) {
+  const nodes = data.features
+    .filter((feature) => map.shows(feature.geometry.coordinates))
+    .map((feature) => {
+      const home = map.to(feature.geometry.coordinates);
+      const { total, unusual } = feature.properties;
+      const r = namesOnly ? 0 : countryRadius(total, zoom) + (unusual ? UNUSUAL_RING : 0);
+      return { props: feature.properties, home, ...home, r };
+    });
+
+  for (let step = 0; step < (namesOnly ? 0 : ITERATIONS); step++) {
     for (let i = 0; i < nodes.length; i++) {
       for (let j = i + 1; j < nodes.length; j++) {
         const a = nodes[i];
@@ -118,9 +169,26 @@ export function layoutBubbles(data: FeatureCollection<Point, CountryBubble>, zoo
   const drawn: [Pixel, Pixel][] = [];
   const labels: Feature<Point, Label>[] = [];
 
-  for (const node of [...nodes].sort((a, b) => priority(b.props) - priority(a.props))) {
-    if ((node.props.score ?? 0) < minLabelScore) continue;
+  const rank = namesOnly ? (props: CountryBubble) => props.total : priority;
+  for (const node of [...nodes].sort((a, b) => rank(b.props) - rank(a.props))) {
     const width = node.props.name.length * CHAR_WIDTH;
+
+    if (namesOnly) {
+      const box = {
+        left: node.x - width / 2 - 8,
+        right: node.x + width / 2 + 8,
+        top: node.y - LINE_HEIGHT,
+        bottom: node.y + LINE_HEIGHT,
+      };
+      if (placed.some((other) => boxesOverlap(box, other))) continue;
+      placed.push(box);
+      labels.push({
+        type: 'Feature',
+        geometry: { type: 'Point', coordinates: map.from(node) },
+        properties: { name: node.props.name, anchor: 'center' },
+      });
+      continue;
+    }
 
     placement: for (const distance of DISTANCES) {
       for (const angle of DIRECTIONS) {
@@ -133,8 +201,8 @@ export function layoutBubbles(data: FeatureCollection<Point, CountryBubble>, zoo
         const anchor = cos > 0.1 ? 'left' : cos < -0.1 ? 'right' : 'center';
         const left = anchor === 'left' ? at.x : anchor === 'right' ? at.x - width : at.x - width / 2;
         const box = { left, right: left + width, top: at.y - LINE_HEIGHT / 2, bottom: at.y + LINE_HEIGHT / 2 };
-        if (box.left < 2 || box.right > size - 2) continue;
-        if (placed.some((other) => boxesOverlap(box, other)) || nodes.some((other) => boxHitsCircle(box, other))) continue;
+        if (placed.some((other) => boxesOverlap(box, other)) || nodes.some((other) => other !== node && boxHitsCircle(box, other, distance ? CLEARANCE_WITH_LEADER : CLEARANCE)))
+          continue;
         if (drawn.some(([from, to]) => segmentHitsBox(from, to, box))) continue;
 
         const edge = { x: node.x + cos * node.r, y: node.y + Math.sin(angle) * node.r };
@@ -149,12 +217,12 @@ export function layoutBubbles(data: FeatureCollection<Point, CountryBubble>, zoo
         placed.push(box);
         labels.push({
           type: 'Feature',
-          geometry: { type: 'Point', coordinates: toLngLat(at, size) },
+          geometry: { type: 'Point', coordinates: map.from(at) },
           properties: { name: node.props.name, anchor },
         });
         if (distance > 0) {
           drawn.push([edge, end]);
-          leaders.push(line(edge, end, size));
+          leaders.push(line(edge, end, map));
         }
         break placement;
       }
@@ -166,7 +234,7 @@ export function layoutBubbles(data: FeatureCollection<Point, CountryBubble>, zoo
     bubbles: collection(
       nodes.map((node): Feature<Point, CountryBubble> => ({
         type: 'Feature',
-        geometry: { type: 'Point', coordinates: toLngLat(node, size) },
+        geometry: { type: 'Point', coordinates: map.from(node) },
         properties: node.props,
       }))
     ),

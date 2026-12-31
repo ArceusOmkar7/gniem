@@ -112,10 +112,10 @@ export const IntelligencePanel = () => {
             href={selectedEvent.source_url}
             target="_blank"
             rel="noopener noreferrer"
-            className="control h-10 w-full justify-center text-ink"
+            className="flex h-10 w-full items-center justify-center gap-2 rounded-control bg-accent px-4 text-ui font-semibold text-accent-ink transition-opacity duration-150 hover:opacity-90"
           >
             <span className="truncate">Read the article on {hostname(selectedEvent.source_url)}</span>
-            <ArrowUpRight size={15} className="shrink-0 text-ink-3" />
+            <ArrowUpRight size={15} className="shrink-0" />
           </a>
         </footer>
       )}

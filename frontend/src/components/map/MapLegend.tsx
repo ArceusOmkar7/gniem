@@ -66,7 +66,7 @@ export const MapLegend = ({ zoom, isAggregated }: { zoom: number; isAggregated: 
       <h2 className="text-ui font-medium text-ink">Events per country</h2>
       <Sizes sizes={[100, 1000, 2500]} radius={(size) => countryRadius(size, zoom)} color={palette.quiet} />
       <Keys>
-        <Key mark={<Swatch color={palette.conflict} diameter={11} />}>Critical threat</Key>
+        <Key mark={<span className="rounded-full ring-1 ring-ink"><Swatch color={palette.conflict} diameter={10} /></span>}>Critical threat</Key>
         <Key mark={<Swatch color={palette.elevated} diameter={11} />}>Elevated threat</Key>
         <Key mark={<Swatch color={palette.quiet} diameter={11} />}>Lower threat</Key>
         <Key mark={<UnusualMark className="size-4" />}>Unusual</Key>

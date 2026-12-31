@@ -29,8 +29,8 @@
   /* Controls: outline, and the well and selection of a segmented switch */
   --color-edge: #75675a;
   --color-well: #1a1613;
-  --color-selected-ink: var(--color-ink);
-  --color-selected: #1f5a50;
+  --color-selected-ink: #0f3f38;
+  --color-selected: #cdebe2;
 
   /* Text */
   --color-ink: #f8f1e8;
@@ -89,6 +89,7 @@
   --color-edge: #bdab91;
   --color-well: #ebe0cf;
   --color-selected: #fffdf9;
+  --color-selected-ink: #2a211a;
 
   --color-ink: #2a211a;
   --color-ink-2: #584b3f;

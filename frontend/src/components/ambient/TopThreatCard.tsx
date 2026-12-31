@@ -18,11 +18,19 @@ import { UnusualTag } from '../ui/UnusualTag';
 
 const PREVIEW = 5;
 
+/** Headings beside the map use the map's own three groups. */
+const GROUPS = {
+  critical: { label: 'Critical threat', text: 'text-conflict' },
+  elevated: { label: 'Elevated threat', text: 'text-elevated' },
+  lower: { label: 'Lower threat', text: 'text-ink-2' },
+};
+const mapGroup = (score: number) => (score > 70 ? GROUPS.critical : score > 50 ? GROUPS.elevated : GROUPS.lower);
+
 const Change = ({ value }: { value: number | undefined }) => {
   if (value == null) {
     return (
-      <span className="text-ink-3" title="No comparison: only the 20 busiest countries are compared week to week">
-        n/a
+      <span className="text-line-strong" title="No comparison: only the 20 busiest countries are compared week to week">
+        –
       </span>
     );
   }
@@ -57,7 +65,7 @@ const ThreatRow = ({
 }) => {
   const severity = threatSeverity(entry.score);
   return (
-    <li className={`flex flex-1 ${compact ? 'min-h-13' : 'min-h-17'}`}>
+    <li className={`flex flex-1 ${compact ? 'min-h-13' : 'min-h-16'}`}>
       <button
         type="button"
         onClick={onClick}
@@ -74,12 +82,12 @@ const ThreatRow = ({
             } text-right text-xs tabular-nums`}>
             <Change value={change} />
             {!compact && <span className={`font-medium ${severity.text}`}>{severity.label}</span>}
-            <span className="text-sm font-semibold text-ink">{entry.score}</span>
+            <span className="text-base leading-5 font-semibold text-ink">{entry.score}</span>
           </span>
         </span>
         <span className="mt-1.5 block h-1 w-full rounded-full bg-raised">
           <span
-            className={`block h-full rounded-full ${severity.bg}`}
+            className={`block h-full rounded-full ${compact && entry.score <= 50 ? 'bg-ink-3' : severity.bg}`}
             style={{ width: `${Math.min(100, Math.max(0, entry.score))}%` }}
           />
         </span>
@@ -126,10 +134,14 @@ export const TopThreatCard = ({
   return (
     <Panel
       title="Highest threat"
-      note="7-day change"
       info={<InfoTip label="threat score">{GLOSSARY.threat}</InfoTip>}
       className={className}
-      actions={actions}
+      actions={
+        <span className="flex items-center gap-2 text-xs text-ink-3">
+          {!fullHeight && '7-day change, score'}
+          {actions}
+        </span>
+      }
     >
       {isError ? (
         <PanelMessage title="Threat scores didn’t load" detail="They will retry within two minutes." />
@@ -141,12 +153,12 @@ export const TopThreatCard = ({
         <>
           <ol className="@container flex min-h-0 flex-1 flex-col overflow-y-auto px-2 pb-1">
             {(fullHeight || expanded ? threats : threats.slice(0, PREVIEW)).map((entry, index, list) => {
-              const level = threatSeverity(entry.score);
-              const startsGroup = fullHeight && (index === 0 || threatSeverity(list[index - 1].score) !== level);
+              const group = mapGroup(entry.score);
+              const startsGroup = fullHeight && (index === 0 || mapGroup(list[index - 1].score) !== group);
               return (
                 <Fragment key={entry.country_code}>
                   {startsGroup && (
-                    <li className={`px-3 pt-3 pb-1 text-xs font-semibold ${level.text}`}>{level.label}</li>
+                    <li className={`px-3 pt-3 pb-1 text-xs font-semibold ${group.text}`}>{group.label}</li>
                   )}
                   <ThreatRow
                     entry={entry}

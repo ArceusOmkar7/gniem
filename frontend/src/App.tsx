@@ -320,28 +320,28 @@ function App() {
                   <MinimalEventMap
                     themeCategory={activeThemeCategory}
                     onExpand={() => setViewMode('map')}
-                    className="h-88 @4xl:col-span-8 @4xl:h-[30rem]"
+                    className="h-88 @4xl:col-span-8 @4xl:h-[27.5rem]"
                   />
-                  <TopThreatCard className="@4xl:col-span-4 @4xl:h-[30rem]" />
+                  <TopThreatCard className="@4xl:col-span-4 @4xl:h-[27.5rem]" />
 
-                  <EventTrendChart themeCategory={activeThemeCategory} className="@4xl:col-span-8" />
-                  <SpikeAlertsCard className="@4xl:col-span-4" />
-
-                  <div className="min-w-0 @4xl:col-span-12">
+                  <div className="min-w-0 @4xl:col-span-8">
                     <TrendingNewsFeed
                       category={activeCategory}
                       title={activeCategory === 'ALL' ? 'Recent events' : `${categoryLabel} events`}
                       themeCategory={activeThemeCategory}
                     />
                   </div>
+                  <SpikeAlertsCard className="@4xl:col-span-4" />
+
+                  <EventTrendChart themeCategory={activeThemeCategory} className="@4xl:col-span-8" />
+                  <SentimentPanel themeCategory={activeThemeCategory} className="@4xl:col-span-4" />
 
                   <TopEntitiesPanel themeCategory={activeThemeCategory} className="@4xl:col-span-6" />
                   <TopSourcesPanel themeCategory={activeThemeCategory} className="@4xl:col-span-6" />
 
-                  <div className="@container min-w-0 @4xl:col-span-8">
+                  <div className="@container min-w-0 @4xl:col-span-12">
                     <LiveNewsWall />
                   </div>
-                  <SentimentPanel themeCategory={activeThemeCategory} className="@4xl:col-span-4" />
                 </div>
               </div>
             </div>

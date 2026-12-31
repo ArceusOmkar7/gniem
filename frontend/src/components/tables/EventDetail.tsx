@@ -38,16 +38,22 @@ export const EventDetail = ({ event }: { event: Event }) => {
 
   return (
     <>
-      <PanelSection title="Goldstein score" info={<InfoTip label="the Goldstein score">{GLOSSARY.goldstein}</InfoTip>}>
-        <div className="flex items-baseline gap-2.5">
-          <span className="text-4xl leading-none font-semibold tracking-[-0.03em] text-ink tabular-nums">
-            {formatSigned(goldstein)}
+      <Analysis event={event} />
+
+      <PanelSection title="Impact">
+        <div className="flex items-center justify-between gap-3 text-ui">
+          <span className="flex items-center gap-0.5 text-ink-2">
+            Goldstein score
+            <InfoTip label="the Goldstein score">{GLOSSARY.goldstein}</InfoTip>
           </span>
-          <span className={`text-sm font-medium ${goldstein >= -2 && goldstein <= 2 ? 'text-ink-2' : signText(goldstein)}`}>
-            {goldsteinLabel(goldstein)}
+          <span className="tabular-nums">
+            <span className="text-base font-semibold text-ink">{formatSigned(goldstein)}</span>
+            <span className={`ml-2 ${goldstein >= -2 && goldstein <= 2 ? 'text-ink-2' : signText(goldstein)}`}>
+              {goldsteinLabel(goldstein)}
+            </span>
           </span>
         </div>
-        <ToneScale value={goldstein} limit={10} className="mt-5" />
+        <ToneScale value={goldstein} limit={10} className="mt-3" />
         <dl className="mt-4">
           {quad && (
             <Fact label="Class">
@@ -73,8 +79,6 @@ export const EventDetail = ({ event }: { event: Event }) => {
           </Fact>
         </dl>
       </PanelSection>
-
-      <Analysis event={event} />
 
       <PanelSection title="Details">
         <dl>

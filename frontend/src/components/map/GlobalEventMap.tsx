@@ -14,6 +14,7 @@ import {
   heatmapPaint,
   mapPalette,
   popularPaint,
+  setHeatmapGround,
   showBaseCountryLabels,
   tuneBasemap,
   volumeCirclePaint,
@@ -314,16 +315,18 @@ export const GlobalEventMap: React.FC<{ themeCategory?: string | null }> = ({ th
     }
   };
 
-  const showOwnLabels = mapMode === 'clusters' && !showOnlyPopular;
+  // Our own labels stand in for Mapbox's, except over the "popular" view.
+  const styleBasemap = useCallback(() => {
+    const map = mapRef.current?.getMap();
+    if (!map?.getLayer('land')) return;
+    showBaseCountryLabels(map, showOnlyPopular);
+    setHeatmapGround(map, isDarkTheme, mapMode === 'heatmap');
+  }, [showOnlyPopular, isDarkTheme, mapMode]);
+  useEffect(styleBasemap, [styleBasemap]);
   const tuneStyle = () => {
     const map = mapRef.current?.getMap();
-    if (!map) return;
-    if (tuneBasemap(map, isDarkTheme)) showBaseCountryLabels(map, !showOwnLabels);
+    if (map && tuneBasemap(map, isDarkTheme)) styleBasemap();
   };
-  useEffect(() => {
-    const map = mapRef.current?.getMap();
-    if (map?.getStyle()) showBaseCountryLabels(map, !showOwnLabels);
-  }, [showOwnLabels]);
 
   // Reframe once the new projection is in place; a close-up keeps its position.
   const framedProjection = useRef(projection);
@@ -432,7 +435,12 @@ export const GlobalEventMap: React.FC<{ themeCategory?: string | null }> = ({ th
           </Source>
         )}
 
-        <CountryBubbles data={bubbles} zoom={viewState.zoom} visible={showOwnLabels} />
+        <CountryBubbles
+          data={bubbles}
+          zoom={viewState.zoom}
+          globeCenter={projection === 'globe' ? [viewState.longitude, viewState.latitude] : undefined}
+          show={showOnlyPopular ? 'none' : mapMode === 'clusters' ? 'bubbles' : 'names'}
+        />
       </Map>
 
       <div className="absolute top-5 left-5 z-10 flex flex-wrap gap-2">

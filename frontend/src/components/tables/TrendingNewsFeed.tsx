@@ -32,7 +32,7 @@ type Sort = { key: SortKey; descending: boolean };
 
 /** Shared by the header and the rows, so columns always line up. */
 const GRID =
-  'grid grid-cols-[minmax(0,1fr)_auto] items-center gap-x-5 px-5 @3xl:grid-cols-[minmax(0,1fr)_10rem_3.5rem_4.75rem_4.75rem_3rem_2rem] @5xl:grid-cols-[minmax(0,1fr)_13rem_10rem_9.5rem_3.5rem_4.75rem_4.75rem_3rem_2rem]';
+  'grid grid-cols-[minmax(0,1fr)_auto] items-center gap-x-4 px-5 @3xl:grid-cols-[minmax(0,1fr)_8.75rem_3.25rem_4.5rem_4.5rem_2.5rem_1.75rem] @5xl:grid-cols-[minmax(0,1fr)_12rem_9.5rem_9.5rem_3.5rem_4.75rem_4.75rem_3rem_2rem]';
 
 const sortValue = (event: Event, key: SortKey) =>
   key === 'sql_date' ? Number(String(event.sql_date).replace(/\D/g, '')) : Number(event[key] ?? 0);
@@ -85,7 +85,7 @@ export const TrendingNewsFeed = ({ category, title, themeCategory }: TrendingNew
     events.length === 0
       ? undefined
       : total && total > events.length
-        ? `${visible.length} of ${total.toLocaleString()}${sort.key === 'sql_date' && sort.descending ? ', newest and most covered first' : ''}`
+        ? `${visible.length} of ${total.toLocaleString()}${sort.key === 'sql_date' && sort.descending ? ', newest first' : ''}`
         : `${events.length} in this range`;
   const heading = (key: SortKey, label: string, className = 'justify-end') => {
     const active = sort.key === key;
@@ -108,7 +108,7 @@ export const TrendingNewsFeed = ({ category, title, themeCategory }: TrendingNew
   );
 
   return (
-    <Panel title={title} note={note}>
+    <Panel title={title} note={note} className="h-full">
       {isLoading || !dateWindowReady ? (
         <SkeletonRows rows={6} className="h-11" />
       ) : error ? (
@@ -132,7 +132,7 @@ export const TrendingNewsFeed = ({ category, title, themeCategory }: TrendingNew
             {visible.map((event) => (
               <li
                 key={event.global_event_id}
-                className={`${GRID} relative h-14 text-ui @5xl:h-11 transition-colors duration-150 ${
+                className={`${GRID} relative min-h-[3.375rem] py-2 text-ui @3xl:py-0 @5xl:h-11 transition-colors duration-150 ${
                   selectedEventId === event.global_event_id ? 'bg-accent-soft' : 'hover:bg-hover'
                 }`}
               >
@@ -141,14 +141,14 @@ export const TrendingNewsFeed = ({ category, title, themeCategory }: TrendingNew
                   <button
                     type="button"
                     onClick={() => setSelectedEvent(event)}
-                    className="block max-w-full truncate text-left font-medium text-ink before:absolute before:inset-0"
+                    className="line-clamp-2 max-w-full text-left font-medium text-ink before:absolute before:inset-0 @3xl:line-clamp-1"
                   >
                     {headlineFromUrl(event.source_url) ?? eventLabel(event)}
                   </button>
                   <span className="flex items-center gap-1 text-xs text-ink-3 @5xl:hidden">
                     <EventDot event={event} />
-                    <span className="shrink-0">{eventLabel(event)},</span>
-                    <CountryName display={nameOf(event.action_geo_country_code)} />
+                    <span className="truncate">{eventLabel(event)},</span>
+                    <CountryName className="shrink-0" display={nameOf(event.action_geo_country_code)} />
                   </span>
                 </div>
                 <span className="hidden min-w-0 items-center gap-2 text-ink-2 @5xl:flex">

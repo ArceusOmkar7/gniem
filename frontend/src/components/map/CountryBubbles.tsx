@@ -12,12 +12,12 @@ import {
   leaderPaint,
   unusualRingPaint,
 } from '../../lib/mapStyle';
-import { layoutBubbles } from '../../lib/layoutBubbles';
+import { flatProjection, globeProjection, layoutBubbles } from '../../lib/layoutBubbles';
 
 export const COUNTRY_BUBBLE_LAYER = 'country-bubbles';
-/** Below this zoom the whole world is phone-sized, and only high threat is named. */
+/** Below this zoom the world is phone-sized, and only countries that stand out are drawn. */
 const COMPACT_ZOOM = 0.6;
-const COMPACT_MIN_SCORE = 62;
+const standsOut = ({ score, unusual, total }: CountryBubble) => (score ?? 0) > 50 || unusual || total > 1500;
 
 /**
  * One bubble per country: size is events, colour is reserved for elevated and
@@ -26,21 +26,31 @@ const COMPACT_MIN_SCORE = 62;
 export const CountryBubbles = ({
   data,
   zoom,
-  visible = true,
+  globeCenter,
+  show = 'bubbles',
 }: {
   data: FeatureCollection<Point, CountryBubble>;
   zoom: number;
-  visible?: boolean;
+  /** Set when the map is a globe, so marks near its edge can be left out. */
+  globeCenter?: [number, number];
+  /** "names" keeps only the country names, for reading a heatmap. */
+  show?: 'bubbles' | 'names' | 'none';
 }) => {
   const { isDarkTheme } = useStore();
-  const visibility = visible ? 'visible' : 'none';
 
-  // Quarter steps: often enough to look continuous, rare enough to stay cheap.
-  const step = Math.round(Math.min(zoom, COUNTRY_MAX_ZOOM) * 4) / 4;
-  const { bubbles, labels, leaders } = useMemo(
-    () => layoutBubbles(data, step, step < COMPACT_ZOOM ? COMPACT_MIN_SCORE : 0),
-    [data, step]
-  );
+  // Rounded: often enough to look continuous, rarely enough to stay cheap.
+  const step = Math.round(Math.min(zoom, COUNTRY_MAX_ZOOM) * 8) / 8;
+  const lon = globeCenter && Math.round(globeCenter[0] / 4) * 4;
+  const lat = globeCenter && Math.round(globeCenter[1] / 4) * 4;
+  const { bubbles, labels, leaders } = useMemo(() => {
+    const features = step < COMPACT_ZOOM ? data.features.filter((f) => standsOut(f.properties)) : data.features;
+    const projection =
+      lon !== undefined && lat !== undefined ? globeProjection(step, [lon, lat]) : flatProjection(step);
+    return layoutBubbles({ ...data, features }, projection, step, show === 'names');
+  }, [data, step, lon, lat, show]);
+
+  const marks = show === 'bubbles' ? 'visible' : 'none';
+  const names = show === 'none' ? 'none' : 'visible';
 
   return (
     <>
@@ -49,7 +59,7 @@ export const CountryBubbles = ({
           id="country-leaders"
           type="line"
           maxzoom={COUNTRY_MAX_ZOOM}
-          layout={{ visibility }}
+          layout={{ visibility: marks }}
           paint={leaderPaint(isDarkTheme)}
         />
       </Source>
@@ -59,14 +69,14 @@ export const CountryBubbles = ({
           type="circle"
           maxzoom={COUNTRY_MAX_ZOOM}
           filter={['get', 'unusual']}
-          layout={{ visibility }}
+          layout={{ visibility: marks }}
           paint={unusualRingPaint(isDarkTheme)}
         />
         <Layer
           id={COUNTRY_BUBBLE_LAYER}
           type="circle"
           maxzoom={COUNTRY_MAX_ZOOM}
-          layout={{ visibility }}
+          layout={{ visibility: marks }}
           paint={bubblePaint(isDarkTheme)}
         />
       </Source>
@@ -75,7 +85,7 @@ export const CountryBubbles = ({
           id="country-bubble-labels"
           type="symbol"
           maxzoom={COUNTRY_MAX_ZOOM}
-          layout={{ ...bubbleLabelLayout, visibility }}
+          layout={{ ...bubbleLabelLayout, visibility: names }}
           paint={bubbleLabelPaint(isDarkTheme)}
         />
       </Source>

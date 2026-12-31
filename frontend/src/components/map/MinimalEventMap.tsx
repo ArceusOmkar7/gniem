@@ -5,7 +5,7 @@ import { Globe, Maximize2 } from 'lucide-react';
 
 import { useCountryBubbles, type CountryBubble } from '../../hooks/useCountryBubbles';
 import { useStore } from '../../store/useStore';
-import { COUNTRY_MAX_ZOOM, countryRadius, mapPalette, showBaseCountryLabels, tuneBasemap, worldView } from '../../lib/mapStyle';
+import { COUNTRY_MAX_ZOOM, countryRadius, mapPalette, showBaseCountryLabels, tuneBasemap, overviewView } from '../../lib/mapStyle';
 import { Panel } from '../ui/Panel';
 import { UnusualMark } from '../ui/UnusualTag';
 import { BubbleTooltip, type HoveredBubble } from './BubbleTooltip';
@@ -46,7 +46,7 @@ export const MinimalEventMap = ({ themeCategory, onExpand, className }: MinimalE
     (duration: number) => {
       if (movedView.current) return;
       if (focused && center) mapRef.current?.easeTo({ center, zoom: FOCUS_ZOOM, duration });
-      else mapRef.current?.easeTo({ ...worldView(mapRef.current.getContainer().clientWidth, true), duration });
+      else mapRef.current?.easeTo({ ...overviewView(mapRef.current.getContainer().clientWidth), duration });
     },
     [focused, center]
   );
@@ -114,7 +114,7 @@ export const MinimalEventMap = ({ themeCategory, onExpand, className }: MinimalE
         ) : (
           <Map
             ref={mapRef}
-            initialViewState={{ longitude: 12, latitude: 24, zoom: 0.85 }}
+            initialViewState={{ longitude: 12, latitude: 22, zoom: 1 }}
             projection="mercator"
             renderWorldCopies={false}
             maxZoom={COUNTRY_MAX_ZOOM}
@@ -155,7 +155,10 @@ export const MinimalEventMap = ({ themeCategory, onExpand, className }: MinimalE
         <ul className="flex flex-wrap items-center gap-x-5 gap-y-1 border-t border-line px-5 py-2.5 text-xs text-ink-2">
           {keys.map((key) => (
             <li key={key.label} className="flex items-center gap-2">
-              <span className="size-2.5 rounded-full" style={{ background: key.color }} />
+              <span
+                className={`size-2.5 rounded-full ${key.label === 'Critical' ? 'ring-1 ring-ink' : ''}`}
+                style={{ background: key.color }}
+              />
               {key.label}
               <span className="-ml-1 max-sm:hidden">threat</span>
             </li>
@@ -164,12 +167,12 @@ export const MinimalEventMap = ({ themeCategory, onExpand, className }: MinimalE
             <UnusualMark />
             Unusual
           </li>
-          <li className="ml-auto flex items-center gap-3 text-ink-3 tabular-nums max-sm:hidden">
-            {[100, 1000].map((size) => (
+          <li className="flex items-center gap-3 text-ink-3 tabular-nums sm:ml-auto">
+            {[100, 2500].map((size) => (
               <span key={size} className="flex items-center gap-1.5">
                 <span
                   className="rounded-full"
-                  style={{ background: palette.quiet, width: countryRadius(size, zoom) * 2, height: countryRadius(size, zoom) * 2 }}
+                  style={{ background: palette.quiet, width: countryRadius(size, Math.min(zoom, 1.2)) * 2, height: countryRadius(size, Math.min(zoom, 1.2)) * 2 }}
                 />
                 {size.toLocaleString()}
               </span>

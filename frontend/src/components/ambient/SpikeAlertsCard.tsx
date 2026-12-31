@@ -10,7 +10,7 @@ import { Panel, PanelMessage, SkeletonRows } from '../ui/Panel';
 import { ShowMore } from '../ui/ShowMore';
 
 /** Rows shown before expanding. Expanding scrolls in place, so the layout holds still. */
-const PREVIEW = 5;
+const PREVIEW = 6;
 
 const describe = ({ spike, reason }: UnusualCountry) =>
   spike
@@ -42,7 +42,7 @@ export const SpikeAlertsCard = ({ className }: { className?: string }) => {
         <PanelMessage title="Nothing unusual" detail="Every country is within its normal range for the last 24 hours." />
       ) : (
         <>
-          <ul className="h-73 flex-auto overflow-y-auto px-2 pb-3">
+          <ul className="h-87 flex-auto overflow-y-auto px-2 pb-3">
             {visible.map((country) => (
               <li key={country.code}>
                 <button

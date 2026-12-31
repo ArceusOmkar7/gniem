@@ -44,7 +44,7 @@ export const BarList = ({
             </div>
             <div className="mt-1.5 h-1 rounded-full bg-raised">
               <div
-                className={`h-full rounded-full ${color}`}
+                className={`h-full rounded-full opacity-75 ${color}`}
                 style={{ width: `${(item.value / max) * 100}%` }}
               />
             </div>
