@@ -1,5 +1,5 @@
 import { create } from 'zustand';
-import type { ViewState, Event, EventAnalysis, ThreatCountryEntry } from '../types';
+import type { ViewState, Event, EventAnalysis } from '../types';
 
 interface DashboardState {
   // Map State
@@ -40,8 +40,6 @@ interface DashboardState {
   // UI State
   mapMode: 'heatmap' | 'clusters';
   setMapMode: (mode: 'heatmap' | 'clusters') => void;
-  topThreats: ThreatCountryEntry[];
-  setTopThreats: (threats: ThreatCountryEntry[]) => void;
 
   // Theme
   isDarkTheme: boolean;
@@ -58,15 +56,12 @@ const getToday = () => {
   return new Date().toISOString().split('T')[0];
 };
 
+/** Where the full map starts. It frames the world itself while this is untouched. */
+export const INITIAL_VIEW: ViewState = { longitude: 15, latitude: 22, zoom: 1.2, pitch: 0, bearing: 0 };
+
 export const useStore = create<DashboardState>((set) => ({
   // Defaults
-  viewState: {
-    longitude: 20,
-    latitude: 20,
-    zoom: 2,
-    pitch: 0,
-    bearing: 0,
-  },
+  viewState: INITIAL_VIEW,
   setViewState: (viewState) => set({ viewState }),
   
   selectedEventId: null,
@@ -108,10 +103,8 @@ export const useStore = create<DashboardState>((set) => ({
   setHealthPollIntervalSeconds: (healthPollIntervalSeconds) =>
     set({ healthPollIntervalSeconds: Math.max(10, Math.min(healthPollIntervalSeconds, 300)) }),
 
-  mapMode: 'heatmap',
+  mapMode: 'clusters',
   setMapMode: (mapMode) => set({ mapMode }),
-  topThreats: [],
-  setTopThreats: (topThreats) => set({ topThreats }),
 
   isDarkTheme: true,
   setIsDarkTheme: (isDarkTheme) => set({ isDarkTheme }),

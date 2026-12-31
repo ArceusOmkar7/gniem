@@ -27,7 +27,7 @@ const Section = ({ title, aside, children }: { title: string; aside?: ReactNode;
 );
 
 const Row = ({ label, children }: { label: string; children: ReactNode }) => (
-  <div className="flex min-h-9 items-center justify-between gap-4 text-ui">
+  <div className="flex min-h-10 items-center justify-between gap-4 text-ui">
     <dt className="text-ink-2">{label}</dt>
     <dd className="text-right text-ink tabular-nums">{children}</dd>
   </div>
@@ -39,7 +39,7 @@ const IntervalSelect = ({ id, value, onChange }: { id: string; value: number; on
     id={id}
     value={value}
     onChange={(event) => onChange(Number(event.target.value))}
-    className="h-8 appearance-none rounded-control border border-line bg-panel pr-8 pl-3 text-ui font-medium text-ink transition-colors duration-150 hover:border-line-strong"
+    className="h-8 appearance-none rounded-control border border-edge bg-panel pr-8 pl-3 text-ui font-medium text-ink transition-colors duration-150 hover:border-ink-3"
   >
     {INTERVALS.map((seconds) => (
       <option key={seconds} value={seconds}>
@@ -144,7 +144,7 @@ export const SystemControlPanel = () => {
         </dl>
       </Section>
 
-      <Section title="Server settings">
+      <Section title="Server settings" aside={<span className="text-xs text-ink-3">Read only</span>}>
         {settingsQuery.isError ? (
           <p className="text-ui text-ink-2">The server didn’t return its settings.</p>
         ) : (

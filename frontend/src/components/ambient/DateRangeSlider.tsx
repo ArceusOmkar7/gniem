@@ -129,6 +129,22 @@ export const DateRangeSlider = () => {
     [healthQuery.data?.hot_tier.coverage_days, healthQuery.data?.hot_tier.last_updated_at]
   );
 
+  // Daily volume over the whole window, so a range can be picked around a spike.
+  const volumeQuery = useQuery({
+    queryKey: ['window-volume', healthQuery.data?.hot_tier.last_updated_at?.slice(0, 10), availableWindow?.totalDays],
+    queryFn: () => apiService.getDailyTrend(toIsoDay(availableWindow!.min), toIsoDay(availableWindow!.max)),
+    enabled: !!availableWindow,
+    staleTime: 1000 * 60 * 30,
+  });
+  const volumes = useMemo(() => {
+    const byDay = new Map((volumeQuery.data?.data ?? []).map((day) => [day.date, day.total]));
+    const totals = Array.from({ length: availableWindow?.totalDays ?? 0 }, (_, i) =>
+      byDay.get(toIsoDay(addDays(availableWindow!.min, i))) ?? 0
+    );
+    const max = Math.max(1, ...totals);
+    return totals.map((total) => total / max);
+  }, [volumeQuery.data, availableWindow]);
+
   useEffect(() => {
     if (!availableWindow) return;
     const indices = indicesFromDateRange(availableWindow, dateRange[0], dateRange[1]);
@@ -329,6 +345,15 @@ export const DateRangeSlider = () => {
       </div>
 
       <div>
+        <div className="flex h-12 items-end gap-px px-2" aria-hidden="true">
+          {volumes.map((volume, i) => (
+            <span
+              key={i}
+              className={`min-h-px flex-1 rounded-t-[1px] ${i >= startIdx && i <= endIdx ? 'bg-accent' : 'bg-line-strong'}`}
+              style={{ height: `${volume * 100}%` }}
+            />
+          ))}
+        </div>
         <div className="relative h-6 select-none">
           <div className="absolute inset-x-0 top-1/2 h-1 -translate-y-1/2 rounded-full bg-raised" />
           <div className="absolute top-1/2 h-1 -translate-y-1/2 rounded-full bg-accent" style={activeTrackStyle} />

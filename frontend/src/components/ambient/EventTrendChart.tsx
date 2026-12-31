@@ -1,11 +1,9 @@
-import { useQuery } from '@tanstack/react-query';
 import { ResponsiveContainer, AreaChart, Area, XAxis, YAxis, Tooltip, CartesianGrid } from 'recharts';
 
-import { useStore } from '../../store/useStore';
-import { apiService } from '../../services/api';
+import { useDailyTrend } from '../../hooks/useDailyTrend';
 import { formatCompact, formatDate, formatDay, formatPercent } from '../../lib/format';
 import { Panel, PanelMessage } from '../ui/Panel';
-import { axisProps, cursorProps } from '../../lib/chart';
+import { axisProps, cursorProps, yAxis } from '../../lib/chart';
 import { ChartTooltip } from '../ui/ChartTooltip';
 
 const SERIES = [
@@ -36,14 +34,7 @@ export const EventTrendChart = ({
   themeCategory: string | null;
   className?: string;
 }) => {
-  const { dateRange, dateWindowReady, eventRootCodes, geoFilter } = useStore();
-
-  const { data, isError } = useQuery({
-    queryKey: ['daily-trend', dateRange, eventRootCodes, geoFilter, themeCategory],
-    queryFn: () => apiService.getDailyTrend(dateRange[0], dateRange[1], eventRootCodes, geoFilter, themeCategory),
-    enabled: dateWindowReady,
-    staleTime: 60_000,
-  });
+  const { data, isError } = useDailyTrend(themeCategory);
 
   const showDots = (data?.data.length ?? 0) <= 31;
 
@@ -82,7 +73,7 @@ export const EventTrendChart = ({
                 minTickGap={32}
                 interval="preserveStartEnd"
               />
-              <YAxis {...axisProps} tickFormatter={formatCompact} width={48} tickCount={5} />
+              <YAxis {...axisProps} {...yAxis(data.data.map((d) => d.total), 5)} tickFormatter={formatCompact} width={48} />
               <Tooltip content={<TrendTooltip />} cursor={cursorProps} isAnimationActive={false} />
               {SERIES.map((s) => (
                 <Area

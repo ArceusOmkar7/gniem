@@ -1,23 +1,27 @@
-import React, { useState, useMemo, useRef, useCallback } from 'react';
-import { Activity, CircleDot, Globe, Map as MapIcon } from 'lucide-react';
+import React, { useState, useMemo, useRef, useCallback, useEffect } from 'react';
+import { PanelRightClose, PanelRightOpen } from 'lucide-react';
 import Map, { Layer, NavigationControl, Source } from 'react-map-gl/mapbox';
 import type { MapRef, MapMouseEvent } from 'react-map-gl/mapbox';
 import type { Feature, FeatureCollection, Point } from 'geojson';
 import { useQuery } from '@tanstack/react-query';
-import { useStore } from '../../store/useStore';
+import { INITIAL_VIEW, useStore } from '../../store/useStore';
 import { apiService } from '../../services/api';
-import { useUnusualActivity } from '../../hooks/useUnusualActivity';
+import { useCountryBubbles, type CountryBubble } from '../../hooks/useCountryBubbles';
 import type { MapAggregation, Event } from '../../types';
 import {
+  COUNTRY_MAX_ZOOM,
+  WORLD_BOUNDS,
   eventCirclePaint,
   heatmapPaint,
   mapPalette,
   popularPaint,
+  showBaseCountryLabels,
   tuneBasemap,
-  unusualPaint,
   volumeCirclePaint,
 } from '../../lib/mapStyle';
 import { Segmented } from '../ui/Segmented';
+import { BubbleTooltip, type HoveredBubble } from './BubbleTooltip';
+import { COUNTRY_BUBBLE_LAYER, CountryBubbles } from './CountryBubbles';
 import { MapLegend } from './MapLegend';
 import { MapUnavailable } from './MapUnavailable';
 import { SelectedCountry } from './SelectedCountry';
@@ -87,7 +91,7 @@ export const GlobalEventMap: React.FC<{ themeCategory?: string | null }> = ({ th
   } = useStore();
 
   const mapRef = useRef<MapRef>(null);
-  const [projection, setProjection] = useState<'globe' | 'mercator'>('globe');
+  const [projection, setProjection] = useState<'globe' | 'mercator'>('mercator');
   const [mapBBox, setMapBBox] = useState({ n: 90, s: -90, e: 180, w: -180 });
 
   const updateBBox = useCallback(() => {
@@ -132,7 +136,9 @@ export const GlobalEventMap: React.FC<{ themeCategory?: string | null }> = ({ th
     placeholderData: (prev) => prev,  // keep showing last result while new one loads
   });
 
-  const { codes: unusualCodes } = useUnusualActivity();
+  const bubbles = useCountryBubbles(themeCategory);
+  const [hovered, setHovered] = useState<HoveredBubble | null>(null);
+  const [showThreats, setShowThreats] = useState(true);
 
   // --- Low-zoom overlay: fetch detailed events even when map is aggregated ---
   const popularOverlayQuery = useQuery({
@@ -158,27 +164,6 @@ export const GlobalEventMap: React.FC<{ themeCategory?: string | null }> = ({ th
     staleTime: 1000 * 60 * 5,
     placeholderData: (prev) => prev,
   });
-
-  // One marker per unusual country, on its busiest area.
-  const unusualGeoJson = useMemo<PointCollection | null>(() => {
-    if (!mapResponse?.is_aggregated || unusualCodes.size === 0) return null;
-    const busiest = new globalThis.Map<string, MapAggregation>();
-    for (const area of mapResponse.data as MapAggregation[]) {
-      const code = area.country_code;
-      if (!code || !unusualCodes.has(code)) continue;
-      const best = busiest.get(code);
-      if (!best || area.intensity > best.intensity) busiest.set(code, area);
-    }
-    if (busiest.size === 0) return null;
-    return {
-      type: 'FeatureCollection',
-      features: [...busiest.values()].map((area) => ({
-        type: 'Feature',
-        geometry: { type: 'Point', coordinates: [area.lon, area.lat] },
-        properties: { country_code: area.country_code },
-      })),
-    };
-  }, [unusualCodes, mapResponse]);
 
   const aggregatedGeoJson = useMemo<PointCollection | null>(() => {
     if (!mapResponse?.is_aggregated || mapResponse.count === 0) return null;
@@ -289,7 +274,18 @@ export const GlobalEventMap: React.FC<{ themeCategory?: string | null }> = ({ th
       return;
     }
 
-    // 2. Aggregate bins (drill-down)
+    // 2. A country bubble: open its dossier and step inside.
+    const bubble = evt.features?.find((f) => f.layer?.id === COUNTRY_BUBBLE_LAYER);
+    if (bubble?.properties) {
+      const [longitude, latitude] = (bubble.geometry as Point).coordinates;
+      setSelectedEvent(null); // must precede setSelectedCountry
+      setSelectedCountry(bubble.properties.code);
+      setHovered(null);
+      mapRef.current?.flyTo({ center: [longitude, latitude], zoom: COUNTRY_MAX_ZOOM + 0.4 });
+      return;
+    }
+
+    // 3. Aggregate bins (drill-down)
     const aggregateFeature = evt.features?.find((f) => f.layer?.id === 'agg-circle-layer');
     if (aggregateFeature && aggregateFeature.properties) {
       const props = aggregateFeature.properties;
@@ -313,9 +309,30 @@ export const GlobalEventMap: React.FC<{ themeCategory?: string | null }> = ({ th
     }
   };
 
+  const showOwnLabels = mapMode === 'clusters' && !showOnlyPopular;
   const tuneStyle = () => {
     const map = mapRef.current?.getMap();
-    if (map) tuneBasemap(map, isDarkTheme);
+    if (!map) return;
+    if (tuneBasemap(map, isDarkTheme)) showBaseCountryLabels(map, !showOwnLabels);
+  };
+  useEffect(() => {
+    const map = mapRef.current?.getMap();
+    if (map?.isStyleLoaded()) showBaseCountryLabels(map, !showOwnLabels);
+  }, [showOwnLabels]);
+
+  const frameWorld = (shape: 'globe' | 'mercator') => {
+    if (shape === 'globe') mapRef.current?.jumpTo({ center: [20, 20], zoom: 2 });
+    else mapRef.current?.fitBounds(WORLD_BOUNDS, { duration: 0 });
+  };
+
+  const changeProjection = (shape: 'globe' | 'mercator') => {
+    setProjection(shape);
+    if (viewState.zoom < 3) frameWorld(shape);
+  };
+
+  const onHover = (evt: MapMouseEvent) => {
+    const feature = evt.features?.find((f) => f.layer?.id === COUNTRY_BUBBLE_LAYER);
+    setHovered(feature?.properties ? { ...(feature.properties as CountryBubble), x: evt.point.x, y: evt.point.y } : null);
   };
 
   if (!HAS_MAPBOX_TOKEN) return <MapUnavailable />;
@@ -325,7 +342,8 @@ export const GlobalEventMap: React.FC<{ themeCategory?: string | null }> = ({ th
   const showPopular = showOnlyPopular || mapMode === 'clusters';
 
   return (
-    <div className="relative size-full">
+    <div className="flex size-full">
+    <div className="relative min-w-0 flex-1">
       {busy && (
         <div className="absolute inset-x-0 top-0 z-20 h-0.5 overflow-hidden" role="progressbar" aria-label="Loading events">
           <div className="h-full w-1/3 animate-sweep bg-accent" />
@@ -336,16 +354,23 @@ export const GlobalEventMap: React.FC<{ themeCategory?: string | null }> = ({ th
         ref={mapRef}
         {...viewState}
         onMove={(evt) => setViewState(evt.viewState)}
-        onLoad={updateBBox}
+        onLoad={() => {
+          if (viewState === INITIAL_VIEW) frameWorld(projection);
+          updateBBox();
+        }}
+        onMouseMove={onHover}
+        onMouseLeave={() => setHovered(null)}
+        cursor={hovered ? 'pointer' : undefined}
+        renderWorldCopies={false}
         onMoveEnd={updateBBox}
         onClick={onMapClick}
         onStyleData={tuneStyle}
-        interactiveLayerIds={['agg-circle-layer', 'events-layer', 'popular-layer']}
+        interactiveLayerIds={[COUNTRY_BUBBLE_LAYER, 'agg-circle-layer', 'events-layer', 'popular-layer']}
         mapboxAccessToken={MAPBOX_ACCESS_TOKEN}
         mapStyle={palette.style}
         projection={projection}
         logoPosition="bottom-right"
-        style={{ width: '100%', height: '100%' }}
+        style={{ width: '100%', height: '100%', background: projection === 'globe' ? palette.space : palette.water }}
       >
         <NavigationControl position="bottom-right" showCompass={false} />
         <SelectedCountry />
@@ -362,7 +387,7 @@ export const GlobalEventMap: React.FC<{ themeCategory?: string | null }> = ({ th
           </Source>
         )}
 
-        {/* The same areas, merged while zoomed out so neighbours don't pile up. */}
+        {/* Inside a country: the same areas, merged so neighbours don't pile up. */}
         {aggregatedGeoJson && (
           <Source
             id="agg-points-source"
@@ -376,17 +401,11 @@ export const GlobalEventMap: React.FC<{ themeCategory?: string | null }> = ({ th
             <Layer
               id="agg-circle-layer"
               type="circle"
+              minzoom={COUNTRY_MAX_ZOOM}
               beforeId={FIRST_LABEL_LAYER}
               layout={{ visibility: !showOnlyPopular && mapMode === 'clusters' ? 'visible' : 'none' }}
               paint={volumeCirclePaint(isDarkTheme)}
             />
-          </Source>
-        )}
-
-        {unusualGeoJson && !showOnlyPopular && (
-          <Source id="unusual-source" type="geojson" data={unusualGeoJson}>
-            <Layer id="unusual-inner" type="circle" beforeId={FIRST_LABEL_LAYER} paint={unusualPaint(isDarkTheme, 'inner')} />
-            <Layer id="unusual-outer" type="circle" beforeId={FIRST_LABEL_LAYER} paint={unusualPaint(isDarkTheme, 'outer')} />
           </Source>
         )}
 
@@ -402,31 +421,34 @@ export const GlobalEventMap: React.FC<{ themeCategory?: string | null }> = ({ th
             <Layer
               id="popular-layer"
               type="circle"
+              minzoom={showOnlyPopular ? 0 : COUNTRY_MAX_ZOOM}
               beforeId={FIRST_LABEL_LAYER}
               layout={{ visibility: showPopular ? 'visible' : 'none' }}
               paint={popularPaint(isDarkTheme)}
             />
           </Source>
         )}
+
+        <CountryBubbles data={bubbles} visible={showOwnLabels} />
       </Map>
 
       <div className="absolute top-5 left-5 z-10 flex flex-wrap gap-2">
         <Segmented
-          label="Map style"
+          label="Show"
           value={mapMode}
           onChange={setMapMode}
           options={[
-            { value: 'heatmap', label: 'Heatmap', icon: <Activity size={14} /> },
-            { value: 'clusters', label: 'Points', icon: <CircleDot size={14} /> },
+            { value: 'clusters', label: 'Countries' },
+            { value: 'heatmap', label: 'Heatmap' },
           ]}
         />
         <Segmented
           label="Projection"
           value={projection}
-          onChange={setProjection}
+          onChange={changeProjection}
           options={[
-            { value: 'globe', label: 'Globe', icon: <Globe size={14} /> },
-            { value: 'mercator', label: 'Flat', icon: <MapIcon size={14} /> },
+            { value: 'mercator', label: 'Flat' },
+            { value: 'globe', label: 'Globe' },
           ]}
         />
       </div>
@@ -439,10 +461,40 @@ export const GlobalEventMap: React.FC<{ themeCategory?: string | null }> = ({ th
         mapResponse?.count === 0 && !busy && <MapNotice>No events here. Zoom out or widen the date range.</MapNotice>
       )}
 
-      {/* Fills the space beside the globe until a dossier takes the right-hand side. */}
-      {!selectedCountry && <TopThreatCard className="absolute top-5 right-5 z-10 hidden h-[26rem] w-80 lg:flex" />}
+      {!selectedCountry && !showThreats && (
+        <button
+          type="button"
+          onClick={() => setShowThreats(true)}
+          className="control absolute top-5 right-5 z-10 hidden lg:inline-flex"
+        >
+          <PanelRightOpen size={14} className="text-ink-3" />
+          Highest threat
+        </button>
+      )}
 
-      <MapLegend isAggregated={mapResponse?.is_aggregated ?? true} hasUnusual={!!unusualGeoJson} />
+      <BubbleTooltip hovered={hovered} />
+
+      <MapLegend zoom={viewState.zoom} isAggregated={mapResponse?.is_aggregated ?? true} />
+    </div>
+
+      {/* A column of its own, so it never hides part of the world. The dossier replaces it. */}
+      {!selectedCountry && showThreats && (
+        <TopThreatCard
+          fullHeight
+          className="hidden w-80 shrink-0 rounded-none border-y-0 border-r-0 lg:flex"
+          actions={
+            <button
+              type="button"
+              onClick={() => setShowThreats(false)}
+              className="icon-button -mr-2"
+              aria-label="Hide the threat list"
+              title="Hide"
+            >
+              <PanelRightClose size={15} />
+            </button>
+          }
+        />
+      )}
     </div>
   );
 };

@@ -120,7 +120,7 @@ export const LiveNewsWall = ({ className }: { className?: string }) => {
                     }`}
                   >
                     <span
-                      className={`size-2 shrink-0 rounded-full ${channel.embed_url ? 'bg-accent' : 'border border-line-strong'}`}
+                      className={`size-2 shrink-0 rounded-full ${channel.embed_url ? 'bg-good' : 'border border-line-strong'}`}
                     />
                     <span className="min-w-0 flex-1 truncate">{channel.name}</span>
                     <span className="text-xs font-normal text-ink-3">{channel.embed_url ? 'Live' : 'Off air'}</span>

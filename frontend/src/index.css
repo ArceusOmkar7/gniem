@@ -28,6 +28,8 @@
   --color-selected: #2a3138;
   --color-line: #262c32;
   --color-line-strong: #38414a;
+  /* Outlines of things you can press or type in. */
+  --color-edge: #4b555f;
 
   /* Text */
   --color-ink: #e9ecee;
@@ -77,6 +79,7 @@
   --color-selected: #ffffff;
   --color-line: #e1e4e7;
   --color-line-strong: #c5cbd1;
+  --color-edge: #b4bcc4;
 
   --color-ink: #181d21;
   --color-ink-2: #48525b;
@@ -88,7 +91,7 @@
 
   --color-conflict: #bf4338;
   --color-elevated: #b3561c;
-  --color-caution: #8f640f;
+  --color-caution: #7a6500;
   --color-good: #2d7a4b;
   --color-coop: #1a7c69;
   --color-neutral: #7c8791;
@@ -125,8 +128,8 @@
 
 /* The one button/control shape used for everything that is not a text link. */
 @utility control {
-  @apply inline-flex h-8 shrink-0 items-center gap-2 whitespace-nowrap rounded-control border border-line bg-panel px-3 pointer-coarse:h-11 text-ui font-medium text-ink-2 transition-colors duration-150;
-  &:hover:not(:disabled) { @apply border-line-strong text-ink; }
+  @apply inline-flex h-8 shrink-0 items-center gap-2 whitespace-nowrap rounded-control border border-edge bg-panel px-3 pointer-coarse:h-11 text-ui font-medium text-ink-2 transition-colors duration-150;
+  &:hover:not(:disabled) { @apply border-ink-3 text-ink; }
   &[aria-expanded="true"] { @apply border-accent text-ink; }
   &:disabled { @apply cursor-not-allowed opacity-50; }
 }

@@ -36,7 +36,7 @@ export const BarList = ({ items, unit }: { items: BarListItem[]; unit: string })
             </div>
             <div className="mt-1.5 h-1 rounded-full bg-raised">
               <div
-                className="h-full rounded-full bg-accent/75"
+                className="h-full rounded-full bg-accent/50"
                 style={{ width: `${(item.value / max) * 100}%` }}
               />
             </div>

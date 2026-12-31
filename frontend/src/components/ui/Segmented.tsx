@@ -19,7 +19,7 @@ export const Segmented = <T extends string>({
   <div
     role="group"
     aria-label={label}
-    className={`inline-flex h-8 shrink-0 items-center gap-0.5 pointer-coarse:h-11 rounded-control border border-line bg-well p-0.5 ${className}`}
+    className={`inline-flex h-8 shrink-0 items-center gap-0.5 pointer-coarse:h-11 rounded-control border border-edge bg-well p-0.5 ${className}`}
   >
     {options.map((option) => (
       <button

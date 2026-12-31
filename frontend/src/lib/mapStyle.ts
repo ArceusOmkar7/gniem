@@ -2,7 +2,7 @@
  * Map paint. Mapbox layers can't read CSS variables, so the few colours the map
  * needs are repeated here per theme; keep them in step with index.css.
  */
-import type { CircleLayerSpecification, ExpressionSpecification, HeatmapLayerSpecification, Map as MapboxMap } from 'mapbox-gl';
+import type { CircleLayerSpecification, ExpressionSpecification, HeatmapLayerSpecification, Map as MapboxMap, SymbolLayerSpecification } from 'mapbox-gl';
 
 type MapPalette = {
   style: string;
@@ -13,6 +13,7 @@ type MapPalette = {
   ramp: [string, string, string, string, string];
   volume: string;
   conflict: string;
+  elevated: string;
   coop: string;
   neutral: string;
   caution: string;
@@ -29,12 +30,13 @@ const DARK: MapPalette = {
   ramp: ['#2f6476', '#4c92a8', '#72bcd4', '#a9dcec', '#eefafd'],
   volume: '#72bcd4',
   conflict: '#e67e73',
+  elevated: '#e0955f',
   coop: '#5fbfa9',
   neutral: '#93a0ac',
   caution: '#d9b36a',
   outline: '#191e22',
   ink: '#e9ecee',
-  label: '#b9c2ca',
+  label: '#8f9aa4',
 };
 
 const LIGHT: MapPalette = {
@@ -45,12 +47,13 @@ const LIGHT: MapPalette = {
   ramp: ['#9ccbd9', '#5fa6bd', '#2f829f', '#145f7a', '#0b3b4d'],
   volume: '#17708f',
   conflict: '#bf4338',
+  elevated: '#b3561c',
   coop: '#1a7c69',
   neutral: '#6b7680',
   caution: '#b07a12',
   outline: '#ffffff',
   ink: '#181d21',
-  label: '#48525b',
+  label: '#6f7a84',
 };
 
 export const mapPalette = (isDark: boolean) => (isDark ? DARK : LIGHT);
@@ -77,8 +80,8 @@ export function heatmapPaint(isDark: boolean): NonNullable<HeatmapLayerSpecifica
   const alphas = [0.4, 0.65, 0.8, 0.9, 0.95];
   return {
     'heatmap-weight': WEIGHT,
-    'heatmap-intensity': ['interpolate', ['linear'], ['zoom'], 0, 0.55, 1, 0.7, 2, 1.05, 6, 1.3, 9, 1.6],
-    'heatmap-radius': ['interpolate', ['linear'], ['zoom'], 0, 7, 3, 16, 6, 24, 9, 32],
+    'heatmap-intensity': ['interpolate', ['linear'], ['zoom'], 0, 0.5, 1, 0.6, 2, 0.95, 6, 1.3, 9, 1.6],
+    'heatmap-radius': ['interpolate', ['linear'], ['zoom'], 0, 8, 1, 13, 3, 22, 6, 28, 9, 34],
     'heatmap-color': [
       'interpolate', ['linear'], ['heatmap-density'],
       0, withAlpha(ramp[0], 0),
@@ -141,25 +144,105 @@ export function popularPaint(isDark: boolean): NonNullable<CircleLayerSpecificat
   };
 }
 
-/** Countries with unusual activity: a double ring, the only amber mark on the map. */
-export function unusualPaint(isDark: boolean, ring: 'inner' | 'outer'): NonNullable<CircleLayerSpecification['paint']> {
-  const offset = ring === 'inner' ? 0 : 4;
+/** Populated latitudes; Antarctica and the high Arctic would only cost space. */
+export const WORLD_BOUNDS: [[number, number], [number, number]] = [[-150, -58], [178, 73]];
+
+/** Past this zoom, country bubbles give way to the areas inside each country. */
+export const COUNTRY_MAX_ZOOM = 4.2;
+
+/** Bubbles shrink on a small world map and grow as countries spread apart. */
+const ZOOM_SCALE: [zoom: number, scale: number][] = [[0, 0.42], [0.9, 0.7], [1.6, 0.95], [4, 1.35]];
+
+const scaleAt = (zoom: number) => {
+  const next = ZOOM_SCALE.findIndex(([stop]) => stop >= zoom);
+  if (next === -1) return ZOOM_SCALE[ZOOM_SCALE.length - 1][1];
+  if (next === 0) return ZOOM_SCALE[0][1];
+  const [z0, s0] = ZOOM_SCALE[next - 1];
+  const [z1, s1] = ZOOM_SCALE[next];
+  return s0 + ((zoom - z0) / (z1 - z0)) * (s1 - s0);
+};
+
+/** Radius from a country total: square root, so area tracks the count. */
+const countrySize = (low: number, high: number, divide = 1, extra = 0): ExpressionSpecification =>
+  [
+    'interpolate', ['linear'], ['zoom'],
+    ...ZOOM_SCALE.flatMap(([zoom, scale]) => [
+      zoom,
+      [
+        'interpolate', ['linear'], ['sqrt', ['get', 'total']],
+        1, (low * scale + extra) / divide,
+        60, (high * scale + extra) / divide,
+      ],
+    ]),
+  ] as ExpressionSpecification;
+
+const LOW_RADIUS = 3;
+const HIGH_RADIUS = 27;
+const LABEL_SIZE = 12;
+
+/** Size in px for a country total; the legends draw from the same scale. */
+export const countryRadius = (total: number, zoom: number) =>
+  (LOW_RADIUS + ((Math.min(Math.sqrt(total), 60) - 1) / 59) * (HIGH_RADIUS - LOW_RADIUS)) * scaleAt(zoom);
+
+export function bubblePaint(isDark: boolean): NonNullable<CircleLayerSpecification['paint']> {
+  const { volume, elevated, conflict } = mapPalette(isDark);
+  const score: ExpressionSpecification = ['coalesce', ['get', 'score'], 0];
+  const color: ExpressionSpecification = ['case', ['>', score, 70], conflict, ['>', score, 50], elevated, volume];
+  return {
+    'circle-color': color,
+    'circle-radius': countrySize(LOW_RADIUS, HIGH_RADIUS),
+    'circle-opacity': ['case', ['>', score, 50], 0.42, 0.26],
+    'circle-stroke-width': 1.25,
+    'circle-stroke-color': color,
+  };
+}
+
+export function unusualRingPaint(isDark: boolean): NonNullable<CircleLayerSpecification['paint']> {
   return {
     'circle-color': 'transparent',
-    'circle-radius': ['interpolate', ['linear'], ['zoom'], 0, 5 + offset, 4, 9 + offset, 10, 24 + offset],
-    'circle-stroke-width': ring === 'inner' ? 2 : 1,
-    'circle-stroke-color': mapPalette(isDark).caution,
+    'circle-radius': countrySize(LOW_RADIUS, HIGH_RADIUS, 1, 4),
+    'circle-stroke-width': 1.25,
+    'circle-stroke-color': mapPalette(isDark).ink,
   };
+}
+
+export const bubbleLabelLayout: NonNullable<SymbolLayerSpecification['layout']> = {
+  // On a phone-sized world only the countries that matter most are named.
+  'text-field': [
+    'step', ['zoom'],
+    ['case', ['any', ['>', ['coalesce', ['get', 'score'], 0], 65], ['>', ['get', 'total'], 2000]], ['get', 'name'], ''],
+    0.6, ['get', 'name'],
+  ],
+  'text-font': ['DIN Pro Medium', 'Arial Unicode MS Regular'],
+  'text-size': LABEL_SIZE,
+  'text-variable-anchor': ['top', 'right', 'left', 'bottom'],
+  // In ems: the bubble radius plus a gap that clears the unusual ring, over the text size.
+  'text-radial-offset': countrySize(LOW_RADIUS, HIGH_RADIUS, LABEL_SIZE, 6),
+  'text-justify': 'auto',
+  'text-max-width': 8,
+  'text-padding': 3,
+  // High threat first, then volume: those labels win when space is short.
+  'symbol-sort-key': ['-', 0, ['+', ['get', 'total'], ['*', 200, ['coalesce', ['get', 'score'], 0]]]],
+};
+
+export function bubbleLabelPaint(isDark: boolean): NonNullable<SymbolLayerSpecification['paint']> {
+  const { ink, land } = mapPalette(isDark);
+  return { 'text-color': ink, 'text-halo-color': land, 'text-halo-width': 1.5 };
+}
+
+/** Swaps Mapbox's country names out while our own labels are showing. */
+export function showBaseCountryLabels(map: MapboxMap, everyZoom: boolean) {
+  if (map.getLayer('country-label')) map.setLayerZoomRange('country-label', everyZoom ? 1 : COUNTRY_MAX_ZOOM, 10);
 }
 
 /**
  * Pulls Mapbox's neutral base style towards the app's own surfaces. Safe to call
- * on every styledata event: it does nothing once the colours are in place.
+ * on every styledata event: it returns false once the colours are in place.
  */
-export function tuneBasemap(map: MapboxMap, isDark: boolean) {
+export function tuneBasemap(map: MapboxMap, isDark: boolean): boolean {
   const { land, water, space, label } = mapPalette(isDark);
-  if (map.getLayer('land')?.type !== 'background' || map.getLayer('water')?.type !== 'fill') return;
-  if (map.getPaintProperty('land', 'background-color') === land) return;
+  if (map.getLayer('land')?.type !== 'background' || map.getLayer('water')?.type !== 'fill') return false;
+  if (map.getPaintProperty('land', 'background-color') === land) return false;
 
   map.setPaintProperty('land', 'background-color', land);
   map.setPaintProperty('water', 'fill-color', water);
@@ -168,7 +251,7 @@ export function tuneBasemap(map: MapboxMap, isDark: boolean) {
   }
   // City names only help once a country fills the view.
   for (const id of ['settlement-major-label', 'settlement-minor-label']) {
-    if (map.getLayer(id)) map.setLayerZoomRange(id, 3.5, 22);
+    if (map.getLayer(id)) map.setLayerZoomRange(id, COUNTRY_MAX_ZOOM, 22);
   }
   for (const id of ['country-label', 'settlement-major-label']) {
     if (!map.getLayer(id)) continue;
@@ -183,4 +266,5 @@ export function tuneBasemap(map: MapboxMap, isDark: boolean) {
     'horizon-blend': 0.015,
     'star-intensity': 0,
   });
+  return true;
 }

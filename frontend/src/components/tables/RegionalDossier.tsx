@@ -3,13 +3,14 @@ import { useQuery } from '@tanstack/react-query';
 import { Area, AreaChart, CartesianGrid, ComposedChart, Line, ReferenceLine, ResponsiveContainer, Tooltip, XAxis, YAxis } from 'recharts';
 
 import { apiService } from '../../services/api';
+import { useDeltas, useThreats } from '../../hooks/useThreats';
 import { useStore } from '../../store/useStore';
 import { cleanGkgTheme, eventLabel } from '../../lib/gdelt-lookups';
-import { formatCompact, formatDate, formatDay, formatName, formatPercent, formatSigned, headlineFromUrl, hostname } from '../../lib/format';
+import { formatCompact, formatDate, formatDay, formatName, formatPercent, formatSigned, headlineFromUrl, hostname, shiftDate } from '../../lib/format';
 import { signText, threatSeverity } from '../../lib/severity';
 import type { Event } from '../../types';
 import { PanelMessage } from '../ui/Panel';
-import { axisProps, cursorProps } from '../../lib/chart';
+import { axisProps, cursorProps, yAxis } from '../../lib/chart';
 import { ChartTooltip } from '../ui/ChartTooltip';
 import { InfoTip } from '../ui/InfoTip';
 import { GLOSSARY } from '../../lib/glossary';
@@ -20,6 +21,8 @@ type CountPoint = { date: string; count: number };
 type ForecastDatum = { date: string; observed?: number; predicted?: number; band?: [number, number] };
 
 const HALF_HOUR = 1000 * 60 * 30;
+/** Recent days drawn before the forecast. Always inside local data, so never a billed query. */
+const HISTORY_DAYS = 21;
 
 const uniqueByName = (items: NamedCount[] | undefined) => [
   ...new Map((items ?? []).map((item) => [item.name, item])).values(),
@@ -43,10 +46,10 @@ const ForecastTooltip = ({ active, payload }: { active?: boolean; payload?: { pa
     <ChartTooltip
       title={formatDate(point.date)}
       rows={
-        point.predicted == null
-          ? [{ label: 'Observed', value: (point.observed ?? 0).toLocaleString(), color: 'var(--color-ink-2)' }]
+        point.observed != null
+          ? [{ label: 'Observed', value: (point.observed ?? 0).toLocaleString(), color: 'var(--color-conflict)' }]
           : [
-              { label: 'Expected', value: Math.round(point.predicted).toLocaleString(), color: 'var(--color-conflict)' },
+              { label: 'Expected', value: Math.round(point.predicted ?? 0).toLocaleString(), color: 'var(--color-conflict)' },
               { label: 'Likely range', value: (point.band ?? []).map((v) => Math.round(v).toLocaleString()).join(' – ') },
             ]
       }
@@ -55,7 +58,7 @@ const ForecastTooltip = ({ active, payload }: { active?: boolean; payload?: { pa
 };
 
 export const RegionalDossier = ({ countryCode }: { countryCode: string }) => {
-  const { dateRange, dateWindowReady, geoFilter, topThreats, setSelectedEvent } = useStore();
+  const { dateRange, dateWindowReady, geoFilter, setSelectedEvent } = useStore();
   const enabled = dateWindowReady;
 
   const statsQuery = useQuery({
@@ -85,11 +88,17 @@ export const RegionalDossier = ({ countryCode }: { countryCode: string }) => {
     staleTime: HALF_HOUR, // computed nightly
   });
   // Observed conflict events, so the forecast has something to be compared with.
+  const forecastStart = forecastQuery.data?.predictions?.[0]?.date;
   const historyQuery = useQuery({
-    queryKey: ['regional-conflict-history', countryCode, dateRange],
+    queryKey: ['regional-conflict-history', countryCode, forecastStart],
     queryFn: () =>
-      apiService.getDailyTrend(dateRange[0], dateRange[1], null, { countryCode, stateName: null, cityName: null }),
-    enabled,
+      apiService.getDailyTrend(shiftDate(forecastStart!, -HISTORY_DAYS), shiftDate(forecastStart!, -1), null, {
+        countryCode,
+        stateName: null,
+        cityName: null,
+      }),
+    enabled: enabled && !!forecastStart,
+    staleTime: HALF_HOUR,
   });
   const briefingsQuery = useQuery({
     queryKey: ['regional-briefings'],
@@ -99,12 +108,9 @@ export const RegionalDossier = ({ countryCode }: { countryCode: string }) => {
     retry: 1,
   });
 
-  const topMedian = useMemo(() => {
-    if (!topThreats?.length) return null;
-    const scores = topThreats.map((t) => t.score).sort((a, b) => a - b);
-    const mid = Math.floor(scores.length / 2);
-    return scores.length % 2 ? scores[mid] : (scores[mid - 1] + scores[mid]) / 2;
-  }, [topThreats]);
+  const { threats } = useThreats();
+  const change = useDeltas()?.[countryCode]?.score_delta;
+  const rank = (threats ?? []).findIndex((entry) => entry.country_code === countryCode) + 1;
 
   const forecast = useMemo<ForecastDatum[]>(() => {
     const predictions = forecastQuery.data?.predictions ?? [];
@@ -113,6 +119,12 @@ export const RegionalDossier = ({ countryCode }: { countryCode: string }) => {
     const observed = (historyQuery.data?.data ?? [])
       .filter((day) => day.date < firstDay)
       .map((day): ForecastDatum => ({ date: day.date, observed: day.conflict }));
+    // Start the forecast from the last real value, so the two lines meet.
+    const last = observed[observed.length - 1];
+    if (last && last.observed != null) {
+      last.predicted = last.observed;
+      last.band = [last.observed, last.observed];
+    }
     return [
       ...observed,
       ...predictions.map((p) => ({
@@ -125,8 +137,8 @@ export const RegionalDossier = ({ countryCode }: { countryCode: string }) => {
       })),
     ];
   }, [forecastQuery.data, historyQuery.data]);
-  const forecastStart = forecastQuery.data?.predictions?.[0]?.date;
 
+  const forecastTicks = forecastStart ? [-14, 0, 14, 28].map((days) => shiftDate(forecastStart, days)) : undefined;
   const briefing = briefingsQuery.data?.data?.[countryCode.toUpperCase()];
   const counts = ((countsQuery.data?.data ?? []) as CountPoint[]).slice(-14);
   const themes = uniqueByName(statsQuery.data?.top_themes);
@@ -144,15 +156,14 @@ export const RegionalDossier = ({ countryCode }: { countryCode: string }) => {
             <div className="flex items-baseline gap-2.5">
               <span className="text-4xl leading-none font-semibold tracking-[-0.03em] text-ink tabular-nums">{risk.score}</span>
               <span className={`text-sm font-medium ${severity.text}`}>{severity.label}</span>
-              {topMedian !== null && (
-                <span className="ml-auto text-xs text-ink-3">
-                  {risk.score > topMedian
-                    ? 'Above most of the top five'
-                    : risk.score < topMedian
-                      ? 'Below most of the top five'
-                      : 'Middle of the top five'}
-                </span>
-              )}
+              <span className="ml-auto text-right text-xs text-ink-2">
+                {rank === 1 ? 'Highest of all countries' : rank > 1 ? `Ranked ${rank} of ${threats?.length}` : ''}
+                {change != null && change !== 0 && (
+                  <span className="block text-ink-3 tabular-nums">
+                    {change > 0 ? 'Up' : 'Down'} {Math.abs(change)} in 7 days
+                  </span>
+                )}
+              </span>
             </div>
             <div className="mt-4 h-1.5 rounded-full bg-raised">
               <div className={`h-full rounded-full ${severity.bg}`} style={{ width: `${risk.score}%` }} />
@@ -200,7 +211,7 @@ export const RegionalDossier = ({ countryCode }: { countryCode: string }) => {
               <AreaChart data={counts} margin={{ top: 6, right: 8, left: 0, bottom: 0 }}>
                 <CartesianGrid stroke="var(--color-line)" vertical={false} />
                 <XAxis {...axisProps} dataKey="date" tickFormatter={formatDay} tickMargin={6} minTickGap={28} />
-                <YAxis {...axisProps} tickFormatter={formatCompact} width={40} tickCount={4} />
+                <YAxis {...axisProps} {...yAxis(counts.map((d) => d.count))} tickFormatter={formatCompact} width={40} />
                 <Tooltip content={<CountTooltip />} cursor={cursorProps} isAnimationActive={false} />
                 <Area
                   type="linear"
@@ -232,10 +243,10 @@ export const RegionalDossier = ({ countryCode }: { countryCode: string }) => {
           <>
             <div className="-ml-2 h-40">
               <ResponsiveContainer width="100%" height="100%">
-                <ComposedChart data={forecast} margin={{ top: 6, right: 8, left: 0, bottom: 0 }}>
+                <ComposedChart data={forecast} margin={{ top: 6, right: 14, left: 0, bottom: 0 }}>
                   <CartesianGrid stroke="var(--color-line)" vertical={false} />
-                  <XAxis {...axisProps} dataKey="date" tickFormatter={formatDay} tickMargin={6} minTickGap={28} />
-                  <YAxis {...axisProps} tickFormatter={formatCompact} width={40} tickCount={4} />
+                  <XAxis {...axisProps} dataKey="date" tickFormatter={formatDay} tickMargin={6} ticks={forecastTicks} interval={0} />
+                  <YAxis {...axisProps} {...yAxis(forecast.map((d) => d.band?.[1] ?? d.observed ?? 0))} tickFormatter={formatCompact} width={40} />
                   <Tooltip content={<ForecastTooltip />} cursor={cursorProps} isAnimationActive={false} />
                   <Area
                     type="linear"
@@ -247,12 +258,12 @@ export const RegionalDossier = ({ countryCode }: { countryCode: string }) => {
                     isAnimationActive={false}
                   />
                   {forecastStart && (
-                    <ReferenceLine x={forecastStart} stroke="var(--color-line-strong)" strokeDasharray="3 3" />
+                    <ReferenceLine x={forecastStart} stroke="var(--color-ink-3)" label={{ value: 'Today', position: 'insideTopLeft', fill: 'var(--color-ink-3)', fontSize: 12 }} />
                   )}
                   <Line
                     type="linear"
                     dataKey="observed"
-                    stroke="var(--color-ink-2)"
+                    stroke="var(--color-conflict)"
                     strokeWidth={1.75}
                     dot={false}
                     isAnimationActive={false}

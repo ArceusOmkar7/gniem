@@ -251,7 +251,7 @@ function App() {
               <div
                 role="dialog"
                 aria-label="Date range"
-                className="fixed left-4 z-50 mt-1.5 w-[min(26rem,calc(100vw-2rem))] sm:left-5 animate-pop rounded-panel border border-line-strong bg-panel shadow-pop"
+                className="fixed left-4 z-50 mt-1.5 w-[min(32rem,calc(100vw-2rem))] sm:left-5 animate-pop rounded-panel border border-line-strong bg-panel shadow-pop"
               >
                 <DateRangeSlider />
               </div>
@@ -317,9 +317,9 @@ function App() {
                   <MinimalEventMap
                     themeCategory={activeThemeCategory}
                     onExpand={() => setViewMode('map')}
-                    className="h-80 @4xl:col-span-8 @4xl:h-[29rem]"
+                    className="h-96 @4xl:col-span-8 @4xl:h-[30rem]"
                   />
-                  <TopThreatCard className="@4xl:col-span-4 @4xl:h-[29rem]" />
+                  <TopThreatCard className="@4xl:col-span-4 @4xl:h-[30rem]" />
 
                   <EventTrendChart themeCategory={activeThemeCategory} className="@4xl:col-span-8" />
                   <SpikeAlertsCard className="@4xl:col-span-4" />

@@ -6,6 +6,7 @@ import { ArrowDown, ArrowUp, ExternalLink } from 'lucide-react';
 import { apiService } from '../../services/api';
 import { useStore } from '../../store/useStore';
 import { useCountries } from '../../hooks/useCountries';
+import { usePulse } from '../../hooks/usePulse';
 import { formatDay, formatSigned, headlineFromUrl, hostname } from '../../lib/format';
 import { eventLabel } from '../../lib/gdelt-lookups';
 import type { Event } from '../../types';
@@ -27,15 +28,23 @@ type Sort = { key: SortKey; descending: boolean };
 
 /** Shared by the header and the rows, so columns always line up. */
 const GRID =
-  'grid grid-cols-[minmax(0,1fr)_auto] items-center gap-x-5 px-5 @3xl:grid-cols-[minmax(0,1fr)_10rem_3.5rem_4.75rem_4.75rem_3rem_2rem]';
+  'grid grid-cols-[minmax(0,1fr)_auto] items-center gap-x-5 px-5 @3xl:grid-cols-[minmax(0,1fr)_10rem_3.5rem_4.75rem_4.75rem_3rem_2rem] @5xl:grid-cols-[minmax(0,1fr)_13rem_10rem_9.5rem_3.5rem_4.75rem_4.75rem_3rem_2rem]';
 
 const sortValue = (event: Event, key: SortKey) =>
   key === 'sql_date' ? Number(String(event.sql_date).replace(/\D/g, '')) : Number(event[key] ?? 0);
 
+/** Same three colours as the event mix: conflict, neutral, cooperative. */
+const EventDot = ({ event }: { event: Event }) => {
+  const score = event.goldstein_scale ?? 0;
+  const color = score < -2 ? 'bg-conflict' : score > 2 ? 'bg-coop' : 'bg-neutral';
+  return <span className={`mr-0.5 size-2 shrink-0 rounded-full ${color}`} />;
+};
+
 export const TrendingNewsFeed = ({ category, title, themeCategory }: TrendingNewsFeedProps) => {
   const { dateRange, dateWindowReady, eventRootCodes, geoFilter, selectedEventId, setSelectedEvent } = useStore();
   const { nameOf } = useCountries();
-  const [sort, setSort] = useState<Sort>({ key: 'num_mentions', descending: true });
+  const { data: pulse } = usePulse(themeCategory);
+  const [sort, setSort] = useState<Sort>({ key: 'sql_date', descending: true });
   const [expanded, setExpanded] = useState(false);
   const onlyPopular = category === 'POPULAR' || themeCategory === 'POPULAR_NEWS';
 
@@ -51,9 +60,20 @@ export const TrendingNewsFeed = ({ category, title, themeCategory }: TrendingNew
     const all: Event[] = data?.data ?? [];
     const shown = onlyPopular ? all.filter((event) => Number(event.num_mentions ?? 0) > POPULAR_MENTIONS) : [...all];
     const direction = sort.descending ? -1 : 1;
-    return shown.sort((a, b) => direction * (sortValue(a, sort.key) - sortValue(b, sort.key)));
+    return shown.sort(
+      (a, b) =>
+        direction * (sortValue(a, sort.key) - sortValue(b, sort.key)) ||
+        sortValue(b, 'num_mentions') - sortValue(a, 'num_mentions')
+    );
   }, [data, onlyPopular, sort]);
 
+  const total = pulse?.total_events_today;
+  const note =
+    events.length === 0
+      ? undefined
+      : total && total > events.length
+        ? `latest ${events.length} of ${total.toLocaleString()}`
+        : `${events.length} in this range`;
   const visible = expanded ? events : events.slice(0, PREVIEW);
 
   const heading = (key: SortKey, label: string, className = 'justify-end') => {
@@ -66,7 +86,7 @@ export const TrendingNewsFeed = ({ category, title, themeCategory }: TrendingNew
         className={`flex items-center gap-1 hover:text-ink ${className} ${active ? 'font-medium text-ink' : ''}`}
         aria-label={`Sort by ${label.toLowerCase()}${active ? (sort.descending ? ', highest first' : ', lowest first') : ''}`}
       >
-        {active && <Arrow size={12} />}
+        <Arrow size={12} className={active ? '' : 'opacity-0'} />
         {label}
       </button>
     );
@@ -77,7 +97,7 @@ export const TrendingNewsFeed = ({ category, title, themeCategory }: TrendingNew
   );
 
   return (
-    <Panel title={title} note={events.length > 0 ? events.length === LIMIT ? `latest ${LIMIT}` : `${events.length} in this range` : undefined}>
+    <Panel title={title} note={note}>
       {isLoading || !dateWindowReady ? (
         <SkeletonRows rows={6} className="h-11" />
       ) : error ? (
@@ -88,8 +108,10 @@ export const TrendingNewsFeed = ({ category, title, themeCategory }: TrendingNew
         <div className="@container">
           <div className={`${GRID} hidden border-b border-line pb-2 text-xs text-ink-3 @3xl:grid`}>
             <span>Event</span>
+            <span className="hidden @5xl:block">Type</span>
+            <span className="hidden @5xl:block">Country</span>
             <span>Source</span>
-            {heading('sql_date', 'Date', 'justify-start')}
+            {heading('sql_date', 'Date', '-ml-4 justify-start')}
             {heading('num_mentions', 'Mentions')}
             {heading('goldstein_scale', 'Goldstein')}
             {heading('avg_tone', 'Tone')}
@@ -99,7 +121,7 @@ export const TrendingNewsFeed = ({ category, title, themeCategory }: TrendingNew
             {visible.map((event) => (
               <li
                 key={event.global_event_id}
-                className={`${GRID} relative h-14 text-ui transition-colors duration-150 ${
+                className={`${GRID} relative h-14 text-ui @5xl:h-11 transition-colors duration-150 ${
                   selectedEventId === event.global_event_id ? 'bg-accent-soft' : 'hover:bg-hover'
                 }`}
               >
@@ -112,11 +134,19 @@ export const TrendingNewsFeed = ({ category, title, themeCategory }: TrendingNew
                   >
                     {headlineFromUrl(event.source_url) ?? eventLabel(event)}
                   </button>
-                  <span className="flex gap-1 text-xs text-ink-3">
+                  <span className="flex items-center gap-1 text-xs text-ink-3 @5xl:hidden">
+                    <EventDot event={event} />
                     <span className="shrink-0">{eventLabel(event)},</span>
                     <CountryName display={nameOf(event.action_geo_country_code)} />
                   </span>
                 </div>
+                <span className="hidden min-w-0 items-center gap-2 text-ink-2 @5xl:flex">
+                  <EventDot event={event} />
+                  <span className="truncate">{eventLabel(event)}</span>
+                </span>
+                <span className="hidden min-w-0 text-ink-2 @5xl:flex">
+                  <CountryName display={nameOf(event.action_geo_country_code)} />
+                </span>
                 {cell(hostname(event.source_url), 'truncate text-ink-2')}
                 {cell(formatDay(event.sql_date), 'text-ink-2')}
                 {cell(event.num_mentions.toLocaleString(), 'text-right text-ink')}
