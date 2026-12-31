@@ -15,7 +15,7 @@ type WikiSummary = {
   content_urls?: { desktop?: { page?: string } };
 } | null;
 
-const LIMIT = 7;
+const LIMIT = 10;
 const TABS: { value: Tab; label: string }[] = [
   { value: 'people', label: 'People' },
   { value: 'organizations', label: 'Orgs' },

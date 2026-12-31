@@ -1,10 +1,20 @@
 import { ChevronDown, ChevronUp } from 'lucide-react';
 
 /** Footer control under a shortened list. */
-export const ShowMore = ({ open = false, onClick, children }: { open?: boolean; onClick: () => void; children: string }) => {
+export const ShowMore = ({
+  open = false,
+  onClick,
+  className = '',
+  children,
+}: {
+  open?: boolean;
+  onClick: () => void;
+  className?: string;
+  children: string;
+}) => {
   const Chevron = open ? ChevronUp : ChevronDown;
   return (
-    <div className="border-t border-line px-2 py-1.5">
+    <div className={`border-t border-line px-2 py-1.5 ${className}`}>
       <button
         type="button"
         onClick={onClick}

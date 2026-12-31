@@ -32,7 +32,7 @@ type Sort = { key: SortKey; descending: boolean };
 
 /** Shared by the header and the rows, so columns always line up. */
 const GRID =
-  'grid grid-cols-[minmax(0,1fr)_auto] items-center gap-x-4 px-5 @3xl:grid-cols-[minmax(0,1fr)_8.75rem_3.25rem_4.5rem_4.5rem_2.5rem_1.75rem] @5xl:grid-cols-[minmax(0,1fr)_12rem_9.5rem_9.5rem_3.5rem_4.75rem_4.75rem_3rem_2rem]';
+  'grid grid-cols-[minmax(0,1fr)_auto] items-center gap-x-4 px-5 @lg:grid-cols-[minmax(0,1fr)_3.25rem_4.5rem_1.75rem] @3xl:grid-cols-[minmax(0,1fr)_8.75rem_3.25rem_4.5rem_4.5rem_2.5rem_1.75rem] @5xl:grid-cols-[minmax(0,1fr)_12rem_9.5rem_9.5rem_3.5rem_4.75rem_4.75rem_3rem_2rem]';
 
 const sortValue = (event: Event, key: SortKey) =>
   key === 'sql_date' ? Number(String(event.sql_date).replace(/\D/g, '')) : Number(event[key] ?? 0);
@@ -41,7 +41,7 @@ const sortValue = (event: Event, key: SortKey) =>
 const EventDot = ({ event }: { event: Event }) => {
   const score = event.goldstein_scale ?? 0;
   const color = score < -2 ? 'bg-conflict' : score > 2 ? 'bg-coop' : 'bg-neutral';
-  return <span className={`mr-0.5 size-2 shrink-0 rounded-full ${color}`} />;
+  return <span className={`size-2 shrink-0 rounded-full ${color}`} />;
 };
 
 export const TrendingNewsFeed = ({ category, title, themeCategory }: TrendingNewsFeedProps) => {
@@ -103,8 +103,9 @@ export const TrendingNewsFeed = ({ category, title, themeCategory }: TrendingNew
     );
   };
 
-  const cell = (content: ReactNode, className: string) => (
-    <span className={`hidden tabular-nums @3xl:block ${className}`}>{content}</span>
+  /** Date and mentions survive in a narrow table; the rest needs room. */
+  const cell = (content: ReactNode, className: string, from: 'narrow' | 'wide' = 'wide') => (
+    <span className={`hidden tabular-nums ${from === 'narrow' ? '@lg:block' : '@3xl:block'} ${className}`}>{content}</span>
   );
 
   return (
@@ -116,16 +117,16 @@ export const TrendingNewsFeed = ({ category, title, themeCategory }: TrendingNew
       ) : events.length === 0 ? (
         <PanelMessage title="No events match these filters" detail="Widen the date range or clear a filter." />
       ) : (
-        <div className="@container">
-          <div className={`${GRID} hidden border-b border-line pb-2 text-xs text-ink-3 @3xl:grid`}>
+        <div className="@container flex flex-1 flex-col">
+          <div className={`${GRID} hidden border-b border-line pb-2 text-xs text-ink-3 @lg:grid`}>
             <span>Event</span>
             <span className="hidden @5xl:block">Type</span>
             <span className="hidden @5xl:block">Country</span>
-            <span>Source</span>
+            <span className="hidden @3xl:block">Source</span>
             {heading('sql_date', 'Date', '-ml-4 justify-start')}
             {heading('num_mentions', 'Mentions')}
-            {heading('goldstein_scale', 'Goldstein')}
-            {heading('avg_tone', 'Tone')}
+            {heading('goldstein_scale', 'Goldstein', 'justify-end @max-3xl:hidden')}
+            {heading('avg_tone', 'Tone', 'justify-end @max-3xl:hidden')}
             <span />
           </div>
           <ul className="divide-y divide-line">
@@ -145,10 +146,14 @@ export const TrendingNewsFeed = ({ category, title, themeCategory }: TrendingNew
                   >
                     {headlineFromUrl(event.source_url) ?? eventLabel(event)}
                   </button>
-                  <span className="flex items-center gap-1 text-xs text-ink-3 @5xl:hidden">
+                  <span className="mt-0.5 flex items-center gap-1.5 text-xs text-ink-3 @5xl:hidden">
                     <EventDot event={event} />
-                    <span className="truncate">{eventLabel(event)},</span>
-                    <CountryName className="shrink-0" display={nameOf(event.action_geo_country_code)} />
+                    <span className="truncate">
+                      <span className="@max-lg:hidden">{eventLabel(event)}, </span>
+                      {nameOf(event.action_geo_country_code)}
+                      <span className="@3xl:hidden">, {hostname(event.source_url)}</span>
+                      <span className="@lg:hidden">, {formatDay(event.sql_date)}</span>
+                    </span>
                   </span>
                 </div>
                 <span className="hidden min-w-0 items-center gap-2 text-ink-2 @5xl:flex">
@@ -159,8 +164,8 @@ export const TrendingNewsFeed = ({ category, title, themeCategory }: TrendingNew
                   <CountryName display={nameOf(event.action_geo_country_code)} />
                 </span>
                 {cell(hostname(event.source_url), 'truncate text-ink-2')}
-                {cell(formatDay(event.sql_date), 'text-ink-2')}
-                {cell(event.num_mentions.toLocaleString(), 'text-right text-ink')}
+                {cell(formatDay(event.sql_date), 'text-ink-2', 'narrow')}
+                {cell(event.num_mentions.toLocaleString(), 'text-right text-ink', 'narrow')}
                 {cell(event.goldstein_scale != null ? formatSigned(event.goldstein_scale) : '–', 'text-right text-ink-2')}
                 {cell(event.avg_tone != null ? formatSigned(event.avg_tone) : '–', 'text-right text-ink-2')}
                 <span className="flex justify-end">
@@ -181,7 +186,7 @@ export const TrendingNewsFeed = ({ category, title, themeCategory }: TrendingNew
             ))}
           </ul>
           {(visible.length < events.length || mayHaveMore) && (
-            <ShowMore onClick={showMore}>
+            <ShowMore className="mt-auto" onClick={showMore}>
               {isFetching ? 'Loading more' : `Show ${PAGE} more`}
             </ShowMore>
           )}

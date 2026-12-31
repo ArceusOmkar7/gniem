@@ -65,12 +65,12 @@ const ThreatRow = ({
 }) => {
   const severity = threatSeverity(entry.score);
   return (
-    <li className={`flex flex-1 ${compact ? 'min-h-13' : 'min-h-16'}`}>
+    <li className={`flex flex-1 ${compact ? 'min-h-13' : 'min-h-14.5'}`}>
       <button
         type="button"
         onClick={onClick}
         aria-pressed={selected}
-        className="row flex w-full flex-col justify-center px-3 py-1.5 text-left"
+        className="row flex w-full flex-col justify-center px-3 py-1 text-left"
       >
         <span className="flex w-full items-baseline gap-2">
           <span className="flex min-w-0 text-ui font-medium text-ink">
@@ -85,13 +85,13 @@ const ThreatRow = ({
             <span className="text-base leading-5 font-semibold text-ink">{entry.score}</span>
           </span>
         </span>
-        <span className="mt-1.5 block h-1 w-full rounded-full bg-raised">
+        <span className="mt-1 block h-1 w-full rounded-full bg-raised">
           <span
             className={`block h-full rounded-full ${compact && entry.score <= 50 ? 'bg-ink-3' : severity.bg}`}
             style={{ width: `${Math.min(100, Math.max(0, entry.score))}%` }}
           />
         </span>
-        {!compact && <span className="mt-1.5 grid w-full grid-cols-[5.75rem_6.5rem_1fr] text-xs whitespace-nowrap text-ink-3 tabular-nums">
+        {!compact && <span className="mt-1 grid w-full grid-cols-[5.75rem_6.5rem_1fr] text-xs whitespace-nowrap text-ink-3 tabular-nums">
           <span>
             <b className="font-medium text-ink-2">{formatPercent(entry.conflict_ratio, 0)}</b> conflict
           </span>
@@ -138,7 +138,7 @@ export const TopThreatCard = ({
       className={className}
       actions={
         <span className="flex items-center gap-2 text-xs text-ink-3">
-          {!fullHeight && '7-day change, score'}
+          {fullHeight ? 'change, score' : '7-day change, score'}
           {actions}
         </span>
       }
@@ -151,7 +151,7 @@ export const TopThreatCard = ({
         <PanelMessage title="No scores for this range" detail="Widen the date range or clear a filter." />
       ) : (
         <>
-          <ol className="@container flex min-h-0 flex-1 flex-col overflow-y-auto px-2 pb-1">
+          <ol className="@container flex min-h-0 flex-1 flex-col gap-1.5 overflow-y-auto px-2 pb-2">
             {(fullHeight || expanded ? threats : threats.slice(0, PREVIEW)).map((entry, index, list) => {
               const group = mapGroup(entry.score);
               const startsGroup = fullHeight && (index === 0 || mapGroup(list[index - 1].score) !== group);

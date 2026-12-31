@@ -55,7 +55,7 @@ export const LiveNewsWall = ({ className }: { className?: string }) => {
       ) : liveQuery.isError || !current ? (
         <PanelMessage title="Live channels didn’t load" detail="Reload the page to try again." />
       ) : (
-        <div className="grid flex-1 gap-4 px-5 pt-1 pb-5 @3xl:grid-cols-[minmax(0,27rem)_minmax(0,1fr)]">
+        <div className="flex flex-1 flex-col gap-3 px-5 pt-1 pb-4">
           <div className="relative aspect-video overflow-hidden rounded-control bg-well">
             {!current.embed_url ? (
               <PanelMessage
@@ -106,11 +106,11 @@ export const LiveNewsWall = ({ className }: { className?: string }) => {
             )}
           </div>
 
-          <ul className="flex flex-col gap-0.5">
+          <ul className="flex flex-1 flex-col justify-between gap-0.5">
             {channels.map((channel, index) => {
               const active = channel.id === current.id;
               return (
-                <li key={`${channel.id}-${index}`} data-selected={active} className="row relative flex h-11 items-center pr-1.5">
+                <li key={`${channel.id}-${index}`} data-selected={active} className="row relative flex h-10 items-center pr-1.5">
                   <button
                     type="button"
                     aria-pressed={active}

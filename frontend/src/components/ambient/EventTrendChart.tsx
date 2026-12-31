@@ -36,6 +36,9 @@ export const EventTrendChart = ({
 }) => {
   const { data, isError } = useDailyTrend(themeCategory);
 
+  // Under a conflict filter the two lines are the same line, so draw it once.
+  const onlyConflict = !!data?.data.length && data.data.every((day) => day.total === day.conflict);
+  const series = onlyConflict ? SERIES.filter((s) => s.key === 'conflict') : SERIES;
   const showDots = (data?.data.length ?? 0) <= 31;
 
   return (
@@ -45,7 +48,7 @@ export const EventTrendChart = ({
       className={className}
       actions={
         <ul className="flex items-center gap-4 text-xs text-ink-2">
-          {SERIES.map((s) => (
+          {series.map((s) => (
             <li key={s.key} className="flex items-center gap-2">
               <span className="h-0.5 w-3 rounded-full" style={{ background: s.color }} />
               {s.label}
@@ -75,7 +78,7 @@ export const EventTrendChart = ({
               />
               <YAxis {...axisProps} {...yAxis(data.data.map((d) => d.total), 5)} tickFormatter={formatCompact} width={48} />
               <Tooltip content={<TrendTooltip />} cursor={cursorProps} isAnimationActive={false} />
-              {SERIES.map((s) => (
+              {series.map((s) => (
                 <Area
                   key={s.key}
                   type="linear"

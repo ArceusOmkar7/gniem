@@ -25,7 +25,8 @@ export const SentimentPanel = ({
 
   const sentiment = data?.sentiment;
   const tone = data?.avg_global_tone;
-  const hasData = !!sentiment && PARTS.some((part) => sentiment[part.key] > 0);
+  const shown = PARTS.filter((part) => (sentiment?.[part.key] ?? 0) > 0);
+  const hasData = !!sentiment && shown.length > 0;
 
   return (
     <Panel title="Event mix" note="share of events" className={className}>
@@ -38,13 +39,13 @@ export const SentimentPanel = ({
       ) : (
         <div className="flex flex-1 flex-col px-5 pt-2 pb-5">
           <div className="flex h-2.5 gap-0.5 overflow-hidden rounded-full" aria-hidden="true">
-            {PARTS.map((part) => (
+            {shown.map((part) => (
               <div key={part.key} className={part.bar} style={{ width: `${sentiment[part.key]}%` }} />
             ))}
           </div>
 
           <dl className="mt-2 flex flex-col divide-y divide-line">
-            {PARTS.map((part) => (
+            {shown.map((part) => (
               <div key={part.key} className="flex h-11 items-center gap-3">
                 <span className={`size-2 shrink-0 rounded-full ${part.bar}`} />
                 <dt className="flex-1 text-ui text-ink">
@@ -54,6 +55,9 @@ export const SentimentPanel = ({
               </div>
             ))}
           </dl>
+          {shown.length === 1 && (
+            <p className="mt-1 text-xs leading-relaxed text-ink-3">The current filter only includes events of this kind.</p>
+          )}
 
           {tone != null && (
             <div className="mt-auto border-t border-line pt-3.5">

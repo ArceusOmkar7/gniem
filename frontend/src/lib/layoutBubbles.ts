@@ -111,8 +111,12 @@ const side = (a: Pixel, b: Pixel, p: Pixel) => Math.sign((b.x - a.x) * (p.y - a.
 const segmentsCross = (a: Pixel, b: Pixel, c: Pixel, d: Pixel) =>
   side(a, b, c) !== side(a, b, d) && side(c, d, a) !== side(c, d, b);
 
-/** Threat decides first, volume second. */
-const priority = ({ score, total }: CountryBubble) => (score ?? 0) * 100 + Math.sqrt(total);
+/** Flagged countries first, then threat, then volume. */
+const priority = ({ score, total, unusual }: CountryBubble) =>
+  (unusual ? 3000 : 0) + (score ?? 0) * 100 + Math.sqrt(total);
+
+/** West, south, east, north. */
+export type Bounds = [number, number, number, number];
 
 /** A label must be clearly closer to its own bubble than to any other. */
 const CLEARANCE = 4;
@@ -120,15 +124,23 @@ const CLEARANCE_WITH_LEADER = 8;
 
 /**
  * @param zoom sizes the bubbles; `map` decides where they go.
- * @param namesOnly skips the bubbles and centres each name on its country, for
+ * @param namesOnly skips the bubbles and sets each name just under its country's centre, for
  *   use over the heatmap.
  */
 export function layoutBubbles(
   data: FeatureCollection<Point, CountryBubble>,
   map: Projection,
   zoom: number,
-  namesOnly = false
+  { namesOnly = false, bounds }: { namesOnly?: boolean; bounds?: Bounds } = {}
 ) {
+  // Labels stay inside the frame when the caller knows what it is.
+  const topLeft = bounds && map.to([bounds[0], bounds[3]]);
+  const bottomRight = bounds && map.to([bounds[2], bounds[1]]);
+  const leavesFrame = (box: Box) =>
+    !!topLeft &&
+    !!bottomRight &&
+    (box.left < topLeft.x + 4 || box.right > bottomRight.x - 4 || box.top < topLeft.y + 4 || box.bottom > bottomRight.y - 4);
+
   const nodes = data.features
     .filter((feature) => map.shows(feature.geometry.coordinates))
     .map((feature) => {
@@ -177,14 +189,14 @@ export function layoutBubbles(
       const box = {
         left: node.x - width / 2 - 8,
         right: node.x + width / 2 + 8,
-        top: node.y - LINE_HEIGHT,
-        bottom: node.y + LINE_HEIGHT,
+        top: node.y,
+        bottom: node.y + LINE_HEIGHT * 2.2,
       };
       if (placed.some((other) => boxesOverlap(box, other))) continue;
       placed.push(box);
       labels.push({
         type: 'Feature',
-        geometry: { type: 'Point', coordinates: map.from(node) },
+        geometry: { type: 'Point', coordinates: map.from({ x: node.x, y: node.y + LINE_HEIGHT * 1.2 }) },
         properties: { name: node.props.name, anchor: 'center' },
       });
       continue;
@@ -201,6 +213,7 @@ export function layoutBubbles(
         const anchor = cos > 0.1 ? 'left' : cos < -0.1 ? 'right' : 'center';
         const left = anchor === 'left' ? at.x : anchor === 'right' ? at.x - width : at.x - width / 2;
         const box = { left, right: left + width, top: at.y - LINE_HEIGHT / 2, bottom: at.y + LINE_HEIGHT / 2 };
+        if (leavesFrame(box)) continue;
         if (placed.some((other) => boxesOverlap(box, other)) || nodes.some((other) => other !== node && boxHitsCircle(box, other, distance ? CLEARANCE_WITH_LEADER : CLEARANCE)))
           continue;
         if (drawn.some(([from, to]) => segmentHitsBox(from, to, box))) continue;

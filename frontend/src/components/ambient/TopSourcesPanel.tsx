@@ -5,7 +5,7 @@ import { apiService } from '../../services/api';
 import { BarList } from '../ui/BarList';
 import { Panel, PanelMessage, SkeletonRows } from '../ui/Panel';
 
-const LIMIT = 7;
+const LIMIT = 10;
 
 export const TopSourcesPanel = ({
   themeCategory,

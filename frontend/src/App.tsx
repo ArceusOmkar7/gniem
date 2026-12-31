@@ -336,12 +336,10 @@ function App() {
                   <EventTrendChart themeCategory={activeThemeCategory} className="@4xl:col-span-8" />
                   <SentimentPanel themeCategory={activeThemeCategory} className="@4xl:col-span-4" />
 
-                  <TopEntitiesPanel themeCategory={activeThemeCategory} className="@4xl:col-span-6" />
-                  <TopSourcesPanel themeCategory={activeThemeCategory} className="@4xl:col-span-6" />
+                  <TopEntitiesPanel themeCategory={activeThemeCategory} className="@4xl:col-span-4" />
+                  <TopSourcesPanel themeCategory={activeThemeCategory} className="@4xl:col-span-4" />
 
-                  <div className="@container min-w-0 @4xl:col-span-12">
-                    <LiveNewsWall />
-                  </div>
+                  <LiveNewsWall className="@4xl:col-span-4" />
                 </div>
               </div>
             </div>

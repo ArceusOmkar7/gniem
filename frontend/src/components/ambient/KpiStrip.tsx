@@ -16,6 +16,7 @@ const Kpi = ({
   note,
   loading,
   trend,
+  trendLabel,
   icon,
 }: {
   label: string;
@@ -23,6 +24,7 @@ const Kpi = ({
   note?: ReactNode;
   loading: boolean;
   trend?: ReactNode;
+  trendLabel?: string;
   icon: ReactNode;
 }) => (
   <div className="flex min-w-0 items-end justify-between gap-3 bg-panel px-5 py-3.5">
@@ -42,7 +44,12 @@ const Kpi = ({
       <div className="min-h-4 text-xs text-ink-2">{note}</div>
     </dd>
    </div>
-   {trend && <div className="pb-1 @max-5xl:hidden">{trend}</div>}
+   {trend && (
+      <div className="flex flex-col items-end gap-0.5 pb-0.5 text-[0.6875rem] leading-4 text-ink-3 @max-5xl:hidden">
+        {trend}
+        {trendLabel}
+      </div>
+    )}
   </div>
 );
 
@@ -108,6 +115,7 @@ export const KpiStrip = ({ themeCategory }: { themeCategory: string | null }) =>
       <Kpi
         label="Most active"
         trend={<Sparkline before={[]} values={activeTrend.map((d) => d.total)} color="var(--color-ink-3)" />}
+        trendLabel={activeTrend.length > 2 ? 'events per day' : undefined}
         icon={<MapPin size={14} className="text-ink-3" />}
         loading={loading}
         value={
@@ -122,6 +130,7 @@ export const KpiStrip = ({ themeCategory }: { themeCategory: string | null }) =>
       <Kpi
         label="Most hostile"
         trend={<Sparkline before={[]} values={hostileTrend.map((d) => d.total)} color="var(--color-ink-3)" />}
+        trendLabel={hostileTrend.length > 2 ? 'events per day' : undefined}
         icon={<Flame size={14} className="text-ink-3" />}
         loading={loading}
         value={

@@ -12,7 +12,7 @@ import {
   leaderPaint,
   unusualRingPaint,
 } from '../../lib/mapStyle';
-import { flatProjection, globeProjection, layoutBubbles } from '../../lib/layoutBubbles';
+import { flatProjection, globeProjection, layoutBubbles, type Bounds } from '../../lib/layoutBubbles';
 
 export const COUNTRY_BUBBLE_LAYER = 'country-bubbles';
 /** Below this zoom the world is phone-sized, and only countries that stand out are drawn. */
@@ -27,12 +27,15 @@ export const CountryBubbles = ({
   data,
   zoom,
   globeCenter,
+  bounds,
   show = 'bubbles',
 }: {
   data: FeatureCollection<Point, CountryBubble>;
   zoom: number;
   /** Set when the map is a globe, so marks near its edge can be left out. */
   globeCenter?: [number, number];
+  /** Visible area, for a map small enough that labels could be cut off. */
+  bounds?: Bounds;
   /** "names" keeps only the country names, for reading a heatmap. */
   show?: 'bubbles' | 'names' | 'none';
 }) => {
@@ -46,8 +49,8 @@ export const CountryBubbles = ({
     const features = step < COMPACT_ZOOM ? data.features.filter((f) => standsOut(f.properties)) : data.features;
     const projection =
       lon !== undefined && lat !== undefined ? globeProjection(step, [lon, lat]) : flatProjection(step);
-    return layoutBubbles({ ...data, features }, projection, step, show === 'names');
-  }, [data, step, lon, lat, show]);
+    return layoutBubbles({ ...data, features }, projection, step, { namesOnly: show === 'names', bounds });
+  }, [data, step, lon, lat, bounds, show]);
 
   const marks = show === 'bubbles' ? 'visible' : 'none';
   const names = show === 'none' ? 'none' : 'visible';

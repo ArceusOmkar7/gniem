@@ -9,6 +9,7 @@ import { COUNTRY_MAX_ZOOM, countryRadius, mapPalette, showBaseCountryLabels, tun
 import { Panel } from '../ui/Panel';
 import { UnusualMark } from '../ui/UnusualTag';
 import { BubbleTooltip, type HoveredBubble } from './BubbleTooltip';
+import type { Bounds } from '../../lib/layoutBubbles';
 import { COUNTRY_BUBBLE_LAYER, CountryBubbles } from './CountryBubbles';
 import { MapUnavailable } from './MapUnavailable';
 import { SelectedCountry } from './SelectedCountry';
@@ -31,6 +32,14 @@ export const MinimalEventMap = ({ themeCategory, onExpand, className }: MinimalE
   const [hovered, setHovered] = useState<HoveredBubble | null>(null);
   const [worldFor, setWorldFor] = useState<string | null>(null);
   const [zoom, setZoom] = useState(0.9);
+  const [bounds, setBounds] = useState<Bounds>();
+  const readView = () => {
+    const map = mapRef.current?.getMap();
+    const visible = map?.getBounds();
+    if (!map || !visible) return;
+    setZoom(map.getZoom());
+    setBounds([visible.getWest(), visible.getSouth(), visible.getEast(), visible.getNorth()]);
+  };
   const palette = mapPalette(isDarkTheme);
 
   const focused = !!selectedCountry && worldFor !== selectedCountry;
@@ -128,12 +137,12 @@ export const MinimalEventMap = ({ themeCategory, onExpand, className }: MinimalE
             cursor={hovered ? 'pointer' : undefined}
             interactiveLayerIds={[COUNTRY_BUBBLE_LAYER]}
             onResize={() => requestAnimationFrame(() => frame(0))}
-            onLoad={(event) => {
+            onLoad={() => {
               frame(0);
-              setZoom(event.target.getZoom());
+              readView();
             }}
             onMoveEnd={(event) => {
-              setZoom(event.viewState.zoom);
+              readView();
               // Mapbox also reports container resizes as moves; only count the user's own.
               const cause = event.originalEvent;
               if (cause instanceof UIEvent && cause.type !== 'resize') movedView.current = event.viewState;
@@ -146,7 +155,7 @@ export const MinimalEventMap = ({ themeCategory, onExpand, className }: MinimalE
             {!focused && <NavigationControl position="top-right" showCompass={false} />}
             <AttributionControl compact />
             <SelectedCountry />
-            <CountryBubbles data={bubbles} zoom={zoom} />
+            <CountryBubbles data={bubbles} zoom={zoom} bounds={bounds} />
           </Map>
         )}
         <BubbleTooltip hovered={hovered} />
