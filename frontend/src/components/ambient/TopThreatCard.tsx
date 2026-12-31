@@ -65,7 +65,7 @@ const ThreatRow = ({
 }) => {
   const severity = threatSeverity(entry.score);
   return (
-    <li className={`flex flex-1 ${compact ? 'min-h-13' : 'min-h-14.5'}`}>
+    <li className={`flex flex-1 ${compact ? 'min-h-11' : 'min-h-14.5'}`}>
       <button
         type="button"
         onClick={onClick}
@@ -138,7 +138,7 @@ export const TopThreatCard = ({
       className={className}
       actions={
         <span className="flex items-center gap-2 text-xs text-ink-3">
-          {fullHeight ? 'change, score' : '7-day change, score'}
+          {fullHeight ? '7-day, score' : '7-day change, score'}
           {actions}
         </span>
       }

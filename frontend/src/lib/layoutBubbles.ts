@@ -111,9 +111,9 @@ const side = (a: Pixel, b: Pixel, p: Pixel) => Math.sign((b.x - a.x) * (p.y - a.
 const segmentsCross = (a: Pixel, b: Pixel, c: Pixel, d: Pixel) =>
   side(a, b, c) !== side(a, b, d) && side(c, d, a) !== side(c, d, b);
 
-/** Flagged countries first, then threat, then volume. */
+/** Threat first, then unusual activity, then volume. */
 const priority = ({ score, total, unusual }: CountryBubble) =>
-  (unusual ? 3000 : 0) + (score ?? 0) * 100 + Math.sqrt(total);
+  Math.max(score ?? 0, unusual ? 51 : 0) * 100 + Math.sqrt(total);
 
 /** West, south, east, north. */
 export type Bounds = [number, number, number, number];
@@ -177,7 +177,10 @@ export function layoutBubbles(
   }
 
   const leaders: Feature<LineString>[] = [];
-  const placed: Box[] = [];
+  // Mapbox's attribution button occupies the bottom-right corner.
+  const placed: Box[] = bottomRight
+    ? [{ left: bottomRight.x - 36, right: bottomRight.x, top: bottomRight.y - 36, bottom: bottomRight.y }]
+    : [];
   const drawn: [Pixel, Pixel][] = [];
   const labels: Feature<Point, Label>[] = [];
 

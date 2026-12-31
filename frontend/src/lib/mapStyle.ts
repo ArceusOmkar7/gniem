@@ -151,8 +151,8 @@ const WORLD_CENTER: [number, number] = [12, 24];
 /** Camera that shows every longitude once in a flat map of the given width. */
 /** The small map trades empty ocean and Arctic for room where the countries are. */
 export const overviewView = (width: number) => ({
-  center: [width < 480 ? 26 : 16, 24] as [number, number],
-  zoom: Math.log2(width / 512) + (width < 480 ? 0.24 : 0.08),
+  center: [width < 480 ? 26 : 16, 21] as [number, number],
+  zoom: Math.log2(width / 512) + (width < 480 ? 0.24 : 0.02),
 });
 
 export const worldView = (width: number) => ({ center: WORLD_CENTER, zoom: Math.log2(width / 512) });

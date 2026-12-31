@@ -80,7 +80,6 @@ export const KpiStrip = ({ themeCategory }: { themeCategory: string | null }) =>
   const hostileTone = hostileQuery.data?.avg_tone;
   const active = pulse?.most_active_country;
   const activeTrend = useCountryTrend(active);
-  const hostileTrend = useCountryTrend(hostile);
   const missing = '–';
   const span = days === 1 ? 'the day before' : days === 7 ? 'prior week' : `prior ${days} days`;
   const eventChange =
@@ -129,8 +128,6 @@ export const KpiStrip = ({ themeCategory }: { themeCategory: string | null }) =>
       />
       <Kpi
         label="Most hostile"
-        trend={<Sparkline before={[]} values={hostileTrend.map((d) => d.total)} color="var(--color-ink-3)" />}
-        trendLabel={hostileTrend.length > 2 ? 'events per day' : undefined}
         icon={<Flame size={14} className="text-ink-3" />}
         loading={loading}
         value={
