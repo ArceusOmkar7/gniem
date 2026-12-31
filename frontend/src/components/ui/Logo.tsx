@@ -1,6 +1,6 @@
 /**
  * The GNIEM mark: a G drawn as an open globe, with an event on its edge.
- * public/favicon.svg carries the same paths on a tile; change them together.
+ * public/favicon.svg carries the same shapes; change them together.
  */
 export const Logo = ({ className = 'size-7' }: { className?: string }) => (
   <svg viewBox="4 4 24 24" className={className} aria-hidden="true">
@@ -12,6 +12,6 @@ export const Logo = ({ className = 'size-7' }: { className?: string }) => (
       strokeLinecap="round"
       strokeLinejoin="round"
     />
-    <circle cx="24.4" cy="9.2" r="2.4" fill="var(--color-accent)" />
+    <circle cx="24.4" cy="9.2" r="2.6" fill="#ffb84d" />
   </svg>
 );

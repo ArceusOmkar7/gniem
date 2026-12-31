@@ -138,7 +138,8 @@ export const RegionalDossier = ({ countryCode }: { countryCode: string }) => {
     ];
   }, [forecastQuery.data, historyQuery.data]);
 
-  const forecastTicks = forecastStart ? [-14, 0, 14, 28].map((days) => shiftDate(forecastStart, days)) : undefined;
+  const lastObserved = forecast.filter((day) => day.observed != null).pop()?.date;
+  const forecastTicks = forecastStart ? [-15, -1, 13, 27].map((days) => shiftDate(forecastStart, days)) : undefined;
   const briefing = briefingsQuery.data?.data?.[countryCode.toUpperCase()];
   const counts = ((countsQuery.data?.data ?? []) as CountPoint[]).slice(-14);
   const themes = uniqueByName(statsQuery.data?.top_themes);
@@ -155,7 +156,9 @@ export const RegionalDossier = ({ countryCode }: { countryCode: string }) => {
           <>
             <div className="flex items-baseline gap-2.5">
               <span className="text-4xl leading-none font-semibold tracking-[-0.03em] text-ink tabular-nums">{risk.score}</span>
-              <span className={`text-sm font-medium ${severity.text}`}>{severity.label}</span>
+              <span className={`rounded-control px-2 py-0.5 text-ui font-semibold ${severity.text} ${severity.pill}`}>
+                {severity.label}
+              </span>
               <span className="ml-auto text-right text-xs text-ink-2">
                 {rank === 1 ? 'Highest of all countries' : rank > 1 ? `Ranked ${rank} of ${threats?.length}` : ''}
                 {change != null && change !== 0 && (
@@ -219,7 +222,7 @@ export const RegionalDossier = ({ countryCode }: { countryCode: string }) => {
                   stroke="var(--color-accent)"
                   strokeWidth={1.75}
                   fill="var(--color-accent)"
-                  fillOpacity={0.1}
+                  fillOpacity={0.18}
                   dot={{ r: 2.5, fill: 'var(--color-accent)', strokeWidth: 0, fillOpacity: 1 }}
                   isAnimationActive={false}
                 />
@@ -258,7 +261,7 @@ export const RegionalDossier = ({ countryCode }: { countryCode: string }) => {
                     isAnimationActive={false}
                   />
                   {forecastStart && (
-                    <ReferenceLine x={forecastStart} stroke="var(--color-ink-3)" label={{ value: 'Today', position: 'insideTopLeft', fill: 'var(--color-ink-3)', fontSize: 12 }} />
+                    <ReferenceLine x={lastObserved ?? forecastStart} stroke="var(--color-ink-3)" label={{ value: 'Today', position: 'insideTopLeft', fill: 'var(--color-ink-3)', fontSize: 12 }} />
                   )}
                   <Line
                     type="linear"

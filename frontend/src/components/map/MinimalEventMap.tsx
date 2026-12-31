@@ -1,11 +1,11 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
-import Map, { NavigationControl } from 'react-map-gl/mapbox';
+import Map, { AttributionControl, NavigationControl } from 'react-map-gl/mapbox';
 import type { MapMouseEvent, MapRef, ViewState } from 'react-map-gl/mapbox';
 import { Globe, Maximize2 } from 'lucide-react';
 
 import { useCountryBubbles, type CountryBubble } from '../../hooks/useCountryBubbles';
 import { useStore } from '../../store/useStore';
-import { COUNTRY_MAX_ZOOM, WORLD_BOUNDS, countryRadius, mapPalette, showBaseCountryLabels, tuneBasemap } from '../../lib/mapStyle';
+import { COUNTRY_MAX_ZOOM, countryRadius, mapPalette, showBaseCountryLabels, tuneBasemap, worldView } from '../../lib/mapStyle';
 import { Panel } from '../ui/Panel';
 import { UnusualMark } from '../ui/UnusualTag';
 import { BubbleTooltip, type HoveredBubble } from './BubbleTooltip';
@@ -30,6 +30,7 @@ export const MinimalEventMap = ({ themeCategory, onExpand, className }: MinimalE
   const movedView = useRef<ViewState | null>(null);
   const [hovered, setHovered] = useState<HoveredBubble | null>(null);
   const [worldFor, setWorldFor] = useState<string | null>(null);
+  const [zoom, setZoom] = useState(0.9);
   const palette = mapPalette(isDarkTheme);
 
   const focused = !!selectedCountry && worldFor !== selectedCountry;
@@ -45,7 +46,7 @@ export const MinimalEventMap = ({ themeCategory, onExpand, className }: MinimalE
     (duration: number) => {
       if (movedView.current) return;
       if (focused && center) mapRef.current?.easeTo({ center, zoom: FOCUS_ZOOM, duration });
-      else mapRef.current?.fitBounds(WORLD_BOUNDS, { padding: 8, duration });
+      else mapRef.current?.easeTo({ ...worldView(mapRef.current.getContainer().clientWidth), duration });
     },
     [focused, center]
   );
@@ -81,9 +82,9 @@ export const MinimalEventMap = ({ themeCategory, onExpand, className }: MinimalE
   };
 
   const keys = [
-    { label: 'Critical', color: palette.conflict },
-    { label: 'Elevated', color: palette.elevated },
-    { label: 'Other', color: palette.volume },
+    { label: 'Critical', color: palette.conflict, fill: 85 },
+    { label: 'Elevated', color: palette.elevated, fill: 85 },
+    { label: 'Lower', color: palette.volume, fill: 60 },
   ];
 
   return (
@@ -113,11 +114,12 @@ export const MinimalEventMap = ({ themeCategory, onExpand, className }: MinimalE
         ) : (
           <Map
             ref={mapRef}
-            initialViewState={{ bounds: WORLD_BOUNDS, fitBoundsOptions: { padding: 8 } }}
+            initialViewState={{ longitude: 12, latitude: 24, zoom: 0.85 }}
             projection="mercator"
             renderWorldCopies={false}
             maxZoom={COUNTRY_MAX_ZOOM}
             scrollZoom={false}
+            attributionControl={false}
             dragRotate={false}
             touchPitch={false}
             onClick={onClick}
@@ -126,7 +128,12 @@ export const MinimalEventMap = ({ themeCategory, onExpand, className }: MinimalE
             cursor={hovered ? 'pointer' : undefined}
             interactiveLayerIds={[COUNTRY_BUBBLE_LAYER]}
             onResize={() => requestAnimationFrame(() => frame(0))}
+            onLoad={(event) => {
+              frame(0);
+              setZoom(event.target.getZoom());
+            }}
             onMoveEnd={(event) => {
+              setZoom(event.viewState.zoom);
               // Mapbox also reports container resizes as moves; only count the user's own.
               const cause = event.originalEvent;
               if (cause instanceof UIEvent && cause.type !== 'resize') movedView.current = event.viewState;
@@ -137,8 +144,9 @@ export const MinimalEventMap = ({ themeCategory, onExpand, className }: MinimalE
             style={{ position: 'absolute', inset: 0, background: palette.water }}
           >
             <NavigationControl position="top-right" showCompass={false} />
+            <AttributionControl compact />
             <SelectedCountry />
-            <CountryBubbles data={bubbles} />
+            <CountryBubbles data={bubbles} zoom={zoom} />
           </Map>
         )}
         <BubbleTooltip hovered={hovered} />
@@ -149,10 +157,10 @@ export const MinimalEventMap = ({ themeCategory, onExpand, className }: MinimalE
             <li key={key.label} className="flex items-center gap-2">
               <span
                 className="size-2.5 rounded-full border"
-                style={{ borderColor: key.color, background: `color-mix(in srgb, ${key.color} 35%, transparent)` }}
+                style={{ borderColor: key.color, background: `color-mix(in srgb, ${key.color} ${key.fill}%, transparent)` }}
               />
               {key.label}
-              {key.label !== 'Other' && <span className="-ml-1 max-sm:hidden">threat</span>}
+              <span className="-ml-1 max-sm:hidden">threat</span>
             </li>
           ))}
           <li className="flex items-center gap-2">
@@ -164,7 +172,7 @@ export const MinimalEventMap = ({ themeCategory, onExpand, className }: MinimalE
               <span key={size} className="flex items-center gap-1.5">
                 <span
                   className="rounded-full border border-ink-3"
-                  style={{ width: countryRadius(size, 1) * 2, height: countryRadius(size, 1) * 2 }}
+                  style={{ width: countryRadius(size, zoom) * 2, height: countryRadius(size, zoom) * 2 }}
                 />
                 {size.toLocaleString()}
               </span>

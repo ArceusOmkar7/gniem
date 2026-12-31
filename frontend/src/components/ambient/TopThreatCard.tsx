@@ -13,12 +13,19 @@ import type { ThreatCountryEntry } from '../../types';
 import { CountryName } from '../ui/CountryName';
 import { InfoTip } from '../ui/InfoTip';
 import { Panel, PanelMessage, SkeletonRows } from '../ui/Panel';
+import { ShowMore } from '../ui/ShowMore';
 import { UnusualTag } from '../ui/UnusualTag';
 
 const PREVIEW = 5;
 
 const Change = ({ value }: { value: number | undefined }) => {
-  if (value == null) return <span className="text-ink-3">–</span>;
+  if (value == null) {
+    return (
+      <span className="text-ink-3" title="No comparison: only the 20 busiest countries are compared week to week">
+        –
+      </span>
+    );
+  }
   if (value === 0) return <span className="text-ink-3">0</span>;
   const Arrow = value > 0 ? ArrowUp : ArrowDown;
   return (
@@ -59,9 +66,11 @@ const ThreatRow = ({
             <CountryName display={entry.country_display} code={entry.country_code} />
           </span>
           {unusual && <UnusualTag />}
-          <span className="ml-auto grid shrink-0 grid-cols-[1.75rem_4.25rem_1.75rem] items-baseline text-right text-xs tabular-nums">
+          <span className="ml-auto grid shrink-0 grid-cols-[1.5rem_5rem_1.75rem] items-baseline text-right text-xs tabular-nums">
             <Change value={change} />
-            <span className={severity.text}>{severity.label}</span>
+            <span>
+              <span className={`rounded-[5px] px-1.5 py-0.5 font-medium ${severity.text} ${severity.pill}`}>{severity.label}</span>
+            </span>
             <span className="text-sm font-semibold text-ink">{entry.score}</span>
           </span>
         </span>
@@ -71,10 +80,19 @@ const ThreatRow = ({
             style={{ width: `${Math.min(100, Math.max(0, entry.score))}%` }}
           />
         </span>
-        <span className="mt-1.5 flex gap-x-3 text-xs whitespace-nowrap text-ink-3 tabular-nums">
-          <span>{formatPercent(entry.conflict_ratio, 0)} conflict</span>
-          {entry.avg_goldstein != null && <span>Goldstein {formatSigned(entry.avg_goldstein)}</span>}
-          <span>{entry.total_events.toLocaleString()} events</span>
+        <span className="mt-1.5 grid w-full grid-cols-[5.75rem_6.5rem_1fr] text-xs whitespace-nowrap text-ink-3 tabular-nums">
+          <span>
+            <b className="font-medium text-ink-2">{formatPercent(entry.conflict_ratio, 0)}</b> conflict
+          </span>
+          <span>
+            Goldstein{' '}
+            <b className="font-medium text-ink-2">
+              {entry.avg_goldstein != null ? formatSigned(entry.avg_goldstein) : '–'}
+            </b>
+          </span>
+          <span className="text-right">
+            <b className="font-medium text-ink-2">{entry.total_events.toLocaleString()}</b> events
+          </span>
         </span>
       </button>
     </li>
@@ -132,15 +150,9 @@ export const TopThreatCard = ({
             ))}
           </ol>
           {!fullHeight && threats.length > PREVIEW && (
-            <div className="border-t border-line px-2 py-1.5">
-              <button
-                type="button"
-                onClick={() => setExpanded((value) => !value)}
-                className="row w-full px-3 py-1.5 text-left text-ui font-medium text-ink-2 hover:text-ink"
-              >
-                {expanded ? `Show top ${PREVIEW}` : `Show all ${threats.length}`}
-              </button>
-            </div>
+            <ShowMore open={expanded} onClick={() => setExpanded((value) => !value)}>
+              {expanded ? `Show top ${PREVIEW}` : `Show all ${threats.length}`}
+            </ShowMore>
           )}
         </>
       )}

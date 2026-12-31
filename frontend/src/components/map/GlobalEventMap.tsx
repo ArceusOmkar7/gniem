@@ -10,7 +10,6 @@ import { useCountryBubbles, type CountryBubble } from '../../hooks/useCountryBub
 import type { MapAggregation, Event } from '../../types';
 import {
   COUNTRY_MAX_ZOOM,
-  WORLD_BOUNDS,
   eventCirclePaint,
   heatmapPaint,
   mapPalette,
@@ -18,6 +17,7 @@ import {
   showBaseCountryLabels,
   tuneBasemap,
   volumeCirclePaint,
+  worldView,
 } from '../../lib/mapStyle';
 import { Segmented } from '../ui/Segmented';
 import { BubbleTooltip, type HoveredBubble } from './BubbleTooltip';
@@ -72,6 +72,11 @@ function snapBBox(
 }
 
 const isValidBBox = (bbox: BBox) => !Object.values(bbox).some((value) => Number.isNaN(value));
+
+const frameWorld = (map: MapRef | null, projection: 'globe' | 'mercator') => {
+  if (projection === 'globe') map?.jumpTo({ center: [20, 20], zoom: 2 });
+  else map?.jumpTo(worldView(map.getContainer().clientWidth));
+};
 
 export const GlobalEventMap: React.FC<{ themeCategory?: string | null }> = ({ themeCategory }) => {
   const {
@@ -317,18 +322,16 @@ export const GlobalEventMap: React.FC<{ themeCategory?: string | null }> = ({ th
   };
   useEffect(() => {
     const map = mapRef.current?.getMap();
-    if (map?.isStyleLoaded()) showBaseCountryLabels(map, !showOwnLabels);
+    if (map?.getStyle()) showBaseCountryLabels(map, !showOwnLabels);
   }, [showOwnLabels]);
 
-  const frameWorld = (shape: 'globe' | 'mercator') => {
-    if (shape === 'globe') mapRef.current?.jumpTo({ center: [20, 20], zoom: 2 });
-    else mapRef.current?.fitBounds(WORLD_BOUNDS, { duration: 0 });
-  };
-
-  const changeProjection = (shape: 'globe' | 'mercator') => {
-    setProjection(shape);
-    if (viewState.zoom < 3) frameWorld(shape);
-  };
+  // Reframe once the new projection is in place; a close-up keeps its position.
+  const framedProjection = useRef(projection);
+  useEffect(() => {
+    if (framedProjection.current === projection) return;
+    framedProjection.current = projection;
+    if ((mapRef.current?.getZoom() ?? 0) < 3) requestAnimationFrame(() => frameWorld(mapRef.current, projection));
+  }, [projection]);
 
   const onHover = (evt: MapMouseEvent) => {
     const feature = evt.features?.find((f) => f.layer?.id === COUNTRY_BUBBLE_LAYER);
@@ -355,7 +358,7 @@ export const GlobalEventMap: React.FC<{ themeCategory?: string | null }> = ({ th
         {...viewState}
         onMove={(evt) => setViewState(evt.viewState)}
         onLoad={() => {
-          if (viewState === INITIAL_VIEW) frameWorld(projection);
+          if (viewState === INITIAL_VIEW) frameWorld(mapRef.current, projection);
           updateBBox();
         }}
         onMouseMove={onHover}
@@ -429,7 +432,7 @@ export const GlobalEventMap: React.FC<{ themeCategory?: string | null }> = ({ th
           </Source>
         )}
 
-        <CountryBubbles data={bubbles} visible={showOwnLabels} />
+        <CountryBubbles data={bubbles} zoom={viewState.zoom} visible={showOwnLabels} />
       </Map>
 
       <div className="absolute top-5 left-5 z-10 flex flex-wrap gap-2">
@@ -445,7 +448,7 @@ export const GlobalEventMap: React.FC<{ themeCategory?: string | null }> = ({ th
         <Segmented
           label="Projection"
           value={projection}
-          onChange={changeProjection}
+          onChange={setProjection}
           options={[
             { value: 'mercator', label: 'Flat' },
             { value: 'globe', label: 'Globe' },

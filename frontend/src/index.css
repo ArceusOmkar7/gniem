@@ -18,38 +18,50 @@
   --radius-control: 7px;
   --radius-panel: 12px;
 
-  /* Surfaces */
-  --color-canvas: #101316;
-  --color-panel: #171b1f;
-  --color-raised: #20252a;
-  --color-hover: #1c2125;
-  /* Segmented controls: the well and the raised selection inside it. */
-  --color-well: #101316;
-  --color-selected: #2a3138;
-  --color-line: #262c32;
-  --color-line-strong: #38414a;
-  /* Outlines of things you can press or type in. */
-  --color-edge: #4b555f;
+  /* Surfaces: warm, never neutral grey */
+  --color-canvas: #1a1613;
+  --color-panel: #26201b;
+  --color-raised: #3a322b;
+  --color-hover: #30281f;
+  --color-line: #3d342c;
+  --color-line-strong: #5e5145;
+
+  /* Controls: outline, and the well and selection of a segmented switch */
+  --color-edge: #75675a;
+  --color-well: #1a1613;
+  --color-selected-ink: var(--color-ink);
+  --color-selected: #1f5a50;
 
   /* Text */
-  --color-ink: #e9ecee;
-  --color-ink-2: #adb5bd;
-  --color-ink-3: #a0aab4;
+  --color-ink: #f8f1e8;
+  --color-ink-2: #d6cabb;
+  --color-ink-3: #b3a595;
 
-  /* Interaction */
-  --color-accent: #72bcd4;
-  --color-accent-ink: #0b161b;
-  --color-accent-soft: #1b2d35;
+  /* Brand and interaction */
+  --color-brand: #17695d;
+  --color-accent: #6fcdb7;
+  --color-accent-ink: #0b2420;
+  --color-accent-soft: #1f4139;
 
-  /* Data semantics */
-  --color-conflict: #e67e73;
-  --color-elevated: #e0955f;
-  --color-caution: #d9b36a;
-  --color-good: #7fc096;
-  --color-coop: #5fbfa9;
-  --color-neutral: #7f8b97;
+  /* Headline tiles, and fills that need more life than text of the same hue */
+  --color-tile-accent: #203a33;
+  --color-tile-conflict: #402722;
+  --color-tile-violet: #3a2934;
+  --color-tile-place: #3a3121;
+  --color-conflict-fill: #e96f5f;
+  --color-elevated-fill: #e89b4c;
 
-  --shadow-pop: 0 12px 32px -8px rgb(0 0 0 / 0.55), 0 2px 6px rgb(0 0 0 / 0.3);
+  /* Data. Red, orange and yellow only ever mean conflict and threat; violet is
+     the coverage itself: who is named and in what tone; teal is volume. */
+  --color-conflict: #f5806f;
+  --color-elevated: #f0a860;
+  --color-caution: #e8c868;
+  --color-good: #8bcf8f;
+  --color-coop: #8dc77a;
+  --color-neutral: #a99c8d;
+  --color-violet: #dba6c8;
+
+  --shadow-pop: 0 12px 32px -8px rgb(10 6 3 / 0.7), 0 2px 6px rgb(10 6 3 / 0.4);
 
   --ease-out: cubic-bezier(0.22, 1, 0.36, 1);
   --animate-pop: pop 160ms var(--ease-out);
@@ -71,32 +83,42 @@
 [data-theme="light"] {
   color-scheme: light;
 
-  --color-canvas: #f4f5f6;
-  --color-panel: #ffffff;
-  --color-raised: #eceef0;
-  --color-hover: #f6f7f8;
-  --color-well: #eceef0;
-  --color-selected: #ffffff;
-  --color-line: #e1e4e7;
-  --color-line-strong: #c5cbd1;
-  --color-edge: #b4bcc4;
+  --color-canvas: #f5eee2;
+  --color-panel: #fffdf9;
+  --color-raised: #eee4d5;
+  --color-hover: #faf4ea;
+  --color-line: #e6dac7;
+  --color-line-strong: #cdbda5;
 
-  --color-ink: #181d21;
-  --color-ink-2: #48525b;
-  --color-ink-3: #5f6972;
+  --color-edge: #bdab91;
+  --color-well: #ebe0cf;
+  --color-selected: #fffdf9;
 
-  --color-accent: #17708f;
+  --color-ink: #2a211a;
+  --color-ink-2: #584b3f;
+  --color-ink-3: #726454;
+
+  --color-brand: #125a50;
+  --color-accent: #0f6e61;
   --color-accent-ink: #ffffff;
-  --color-accent-soft: #e2f0f5;
+  --color-accent-soft: #d5ebe3;
 
-  --color-conflict: #bf4338;
-  --color-elevated: #b3561c;
-  --color-caution: #7a6500;
-  --color-good: #2d7a4b;
-  --color-coop: #1a7c69;
-  --color-neutral: #7c8791;
+  --color-tile-accent: #d9ede5;
+  --color-tile-conflict: #fbe0d8;
+  --color-tile-violet: #f3dfea;
+  --color-tile-place: #f8eac6;
+  --color-conflict-fill: #d8523f;
+  --color-elevated-fill: #e5933a;
 
-  --shadow-pop: 0 12px 32px -8px rgb(24 29 33 / 0.18), 0 2px 6px rgb(24 29 33 / 0.06);
+  --color-conflict: #b73a2d;
+  --color-elevated: #a2520c;
+  --color-caution: #7d5c00;
+  --color-good: #2f7541;
+  --color-coop: #3f7a34;
+  --color-neutral: #9a8c7b;
+  --color-violet: #94447a;
+
+  --shadow-pop: 0 12px 32px -8px rgb(74 50 20 / 0.22), 0 2px 6px rgb(74 50 20 / 0.08);
 }
 
 @layer base {
@@ -119,6 +141,31 @@
     scrollbar-width: thin;
     scrollbar-color: var(--color-line-strong) transparent;
   }
+}
+
+/* The top bar carries the brand in both themes, so it brings its own light-on-teal
+   tokens and everything inside it keeps working unchanged. */
+.brand-bar {
+  --color-panel: #125048;
+  --color-line: #1f6a60;
+  --color-edge: #4c8f85;
+  --color-well: #0c3d37;
+  --color-selected: #fffdf9;
+  --color-selected-ink: #10473f;
+  --color-raised: #1d655b;
+  --color-ink: #ffffff;
+  --color-ink-2: #dff1ec;
+  --color-ink-3: #bfded7;
+  --color-accent: #a6eadb;
+  --color-good: #a9ecab;
+  --color-conflict: #ffb9ab;
+}
+[data-theme="dark"] .brand-bar {
+  --color-panel: #113f39;
+  --color-line: #1b564e;
+  --color-edge: #3d7a71;
+  --color-well: #0b2f2a;
+  --color-selected: #d9f2ea;
 }
 
 /* A quiet, bordered surface. Panels never nest. */
@@ -197,6 +244,10 @@
 }
 .mapboxgl-ctrl-group button + button { border-top-color: var(--color-line) !important; }
 .mapboxgl-ctrl-group button:hover { background-color: var(--color-raised) !important; }
+/* Phones pinch to zoom. */
+@media (max-width: 40rem) {
+  .mapboxgl-ctrl-top-right .mapboxgl-ctrl-group { display: none; }
+}
 @media (pointer: coarse) {
   .mapboxgl-ctrl-group button { width: 44px !important; height: 44px !important; }
 }
@@ -208,6 +259,8 @@
   border-top-left-radius: var(--radius-control);
 }
 .mapboxgl-ctrl.mapboxgl-ctrl-attrib a { color: inherit; }
+.mapboxgl-ctrl-attrib.mapboxgl-compact { border-radius: 12px; }
+[data-theme="dark"] .mapboxgl-ctrl-attrib-button { filter: invert(0.75); background-color: transparent !important; }
 
 @media (prefers-reduced-motion: reduce) {
   *, *::before, *::after {

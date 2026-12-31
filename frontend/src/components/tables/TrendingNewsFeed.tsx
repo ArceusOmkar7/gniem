@@ -12,9 +12,13 @@ import { eventLabel } from '../../lib/gdelt-lookups';
 import type { Event } from '../../types';
 import { CountryName } from '../ui/CountryName';
 import { Panel, PanelMessage, SkeletonRows } from '../ui/Panel';
+import { ShowMore } from '../ui/ShowMore';
 
-const LIMIT = 50;
+const FETCH_SIZE = 50;
+/** Past this, a filter is the better tool. */
+const MAX_ROWS = 1000;
 const PREVIEW = 6;
+const PAGE = 10;
 const POPULAR_MENTIONS = 10;
 
 type TrendingNewsFeedProps = {
@@ -45,15 +49,17 @@ export const TrendingNewsFeed = ({ category, title, themeCategory }: TrendingNew
   const { nameOf } = useCountries();
   const { data: pulse } = usePulse(themeCategory);
   const [sort, setSort] = useState<Sort>({ key: 'sql_date', descending: true });
-  const [expanded, setExpanded] = useState(false);
+  const [shown, setShown] = useState(PREVIEW);
+  const [limit, setLimit] = useState(FETCH_SIZE);
   const onlyPopular = category === 'POPULAR' || themeCategory === 'POPULAR_NEWS';
 
-  const { data, isLoading, error } = useQuery({
+  const { data, isLoading, isFetching, error } = useQuery({
     enabled: dateWindowReady,
-    queryKey: ['global-events', dateRange[0], dateRange[1], eventRootCodes, geoFilter, themeCategory, LIMIT],
+    queryKey: ['global-events', dateRange[0], dateRange[1], eventRootCodes, geoFilter, themeCategory, limit],
     queryFn: () =>
-      apiService.getGlobalEvents(dateRange[0], dateRange[1], eventRootCodes, LIMIT, geoFilter, themeCategory),
+      apiService.getGlobalEvents(dateRange[0], dateRange[1], eventRootCodes, limit, geoFilter, themeCategory),
     staleTime: 60_000,
+    placeholderData: (previous) => previous,
   });
 
   const events = useMemo<Event[]>(() => {
@@ -67,15 +73,20 @@ export const TrendingNewsFeed = ({ category, title, themeCategory }: TrendingNew
     );
   }, [data, onlyPopular, sort]);
 
+  const visible = events.slice(0, shown);
+  const mayHaveMore = (data?.data?.length ?? 0) >= limit && limit < MAX_ROWS;
+  const showMore = () => {
+    if (shown + PAGE > events.length && mayHaveMore) setLimit((value) => Math.min(value * 2, MAX_ROWS));
+    setShown((value) => value + PAGE);
+  };
+
   const total = pulse?.total_events_today;
   const note =
     events.length === 0
       ? undefined
       : total && total > events.length
-        ? `latest ${events.length} of ${total.toLocaleString()}`
+        ? `${visible.length} of ${total.toLocaleString()}${sort.key === 'sql_date' && sort.descending ? ', newest first' : ''}`
         : `${events.length} in this range`;
-  const visible = expanded ? events : events.slice(0, PREVIEW);
-
   const heading = (key: SortKey, label: string, className = 'justify-end') => {
     const active = sort.key === key;
     const Arrow = sort.descending ? ArrowDown : ArrowUp;
@@ -169,16 +180,10 @@ export const TrendingNewsFeed = ({ category, title, themeCategory }: TrendingNew
               </li>
             ))}
           </ul>
-          {events.length > PREVIEW && (
-            <div className="border-t border-line px-2 py-1.5">
-              <button
-                type="button"
-                onClick={() => setExpanded((value) => !value)}
-                className="row w-full px-3 py-1.5 text-left text-ui font-medium text-ink-2 hover:text-ink"
-              >
-                {expanded ? `Show top ${PREVIEW}` : `Show all ${events.length}`}
-              </button>
-            </div>
+          {(visible.length < events.length || mayHaveMore) && (
+            <ShowMore onClick={showMore}>
+              {isFetching ? 'Loading more' : `Show ${PAGE} more`}
+            </ShowMore>
           )}
         </div>
       )}

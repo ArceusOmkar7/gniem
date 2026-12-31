@@ -90,15 +90,15 @@ export const LiveNewsWall = ({ className }: { className?: string }) => {
                     src={`https://i.ytimg.com/vi/${current.video_id}/hqdefault.jpg`}
                     alt=""
                     // Slightly over-scaled: many channel posters carry a printed frame.
-                    className="absolute inset-0 size-full scale-108 object-cover saturate-50"
+                    className="absolute inset-0 size-full scale-108 object-cover"
                     onError={(event) => {
                       event.currentTarget.hidden = true;
                     }}
                   />
                 )}
                 {/* Dark in both themes, because it sits on a photo. */}
-                <span className="absolute inset-0 bg-[#101316]/65 transition-colors duration-200 group-hover:bg-[#101316]/55" />
-                <span className="relative flex size-12 items-center justify-center rounded-full bg-white text-[#101316] transition-transform duration-200 ease-out group-hover:scale-105">
+                <span className="absolute inset-0 bg-[#1a1613]/65 transition-colors duration-200 group-hover:bg-[#1a1613]/55" />
+                <span className="relative flex size-12 items-center justify-center rounded-full bg-white text-[#1a1613] transition-transform duration-200 ease-out group-hover:scale-105">
                   <Play size={20} className="ml-0.5" fill="currentColor" />
                 </span>
                 <span className="relative text-ui font-medium text-white">Watch {current.name}</span>

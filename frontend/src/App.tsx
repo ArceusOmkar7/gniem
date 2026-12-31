@@ -183,6 +183,7 @@ function App() {
   return (
     <div className="flex h-dvh w-screen flex-col overflow-hidden bg-canvas text-ink">
       <header className="relative z-50 shrink-0 border-b border-line bg-panel">
+        <div className="brand-bar bg-panel text-ink">
         <div className="flex h-14 items-center gap-3 px-4 sm:gap-4 sm:px-5">
           <div className="flex items-center gap-2">
             <Logo className="size-6.5" />
@@ -234,7 +235,9 @@ function App() {
           </div>
         </div>
 
-        <div className="flex flex-wrap items-center gap-2 border-t border-line px-4 py-2 sm:px-5">
+        </div>
+
+        <div className="flex flex-wrap items-center gap-2 px-4 py-2 sm:px-5">
           <div className="relative shrink-0" ref={datePopoverRef}>
             <button
               type="button"
@@ -317,7 +320,7 @@ function App() {
                   <MinimalEventMap
                     themeCategory={activeThemeCategory}
                     onExpand={() => setViewMode('map')}
-                    className="h-96 @4xl:col-span-8 @4xl:h-[30rem]"
+                    className="h-88 @4xl:col-span-8 @4xl:h-[30rem]"
                   />
                   <TopThreatCard className="@4xl:col-span-4 @4xl:h-[30rem]" />
 

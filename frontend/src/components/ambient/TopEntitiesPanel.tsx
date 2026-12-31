@@ -33,7 +33,7 @@ const initials = (name: string) => {
 };
 
 const Avatar = ({ name, tab, image }: { name: string; tab: Tab; image?: string }) => (
-  <span className="relative inline-flex size-8 shrink-0 items-center justify-center overflow-hidden rounded-full bg-raised text-[0.6875rem] font-medium text-ink-2">
+  <span className="relative inline-flex size-8 shrink-0 items-center justify-center overflow-hidden rounded-full bg-violet/18 text-[0.6875rem] font-semibold text-violet">
     {tab === 'people' ? initials(name) : tab === 'organizations' ? <Building2 size={14} /> : <MapPin size={14} />}
     {image && (
       <img
@@ -110,7 +110,7 @@ export const TopEntitiesPanel = ({
       ) : items.length === 0 ? (
         <PanelMessage title="Nothing mentioned in this range" detail="Widen the date range or clear a filter." />
       ) : (
-        <BarList items={items} unit={tab === 'cities' ? 'events' : 'mentions'} />
+        <BarList color="bg-violet" items={items} unit={tab === 'cities' ? 'events' : 'mentions'} />
       )}
     </Panel>
   );

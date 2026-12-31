@@ -7,6 +7,7 @@ import { InfoTip } from '../ui/InfoTip';
 import { GLOSSARY } from '../../lib/glossary';
 import { CountryName } from '../ui/CountryName';
 import { Panel, PanelMessage, SkeletonRows } from '../ui/Panel';
+import { ShowMore } from '../ui/ShowMore';
 
 /** Rows shown before expanding. Expanding scrolls in place, so the layout holds still. */
 const PREVIEW = 5;
@@ -69,15 +70,9 @@ export const SpikeAlertsCard = ({ className }: { className?: string }) => {
             ))}
           </ul>
           {countries.length > PREVIEW && (
-            <div className="border-t border-line px-2 py-1.5">
-              <button
-                type="button"
-                onClick={() => setExpanded((value) => !value)}
-                className="row w-full px-3 py-1.5 text-left text-ui font-medium text-ink-2 hover:text-ink"
-              >
-                {expanded ? `Show top ${PREVIEW}` : `Show all ${countries.length}`}
-              </button>
-            </div>
+            <ShowMore open={expanded} onClick={() => setExpanded((value) => !value)}>
+              {expanded ? `Show top ${PREVIEW}` : `Show all ${countries.length}`}
+            </ShowMore>
           )}
         </>
       )}

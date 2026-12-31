@@ -28,7 +28,7 @@ export const Segmented = <T extends string>({
         aria-pressed={option.value === value}
         onClick={() => onChange(option.value)}
         className={`inline-flex h-full items-center gap-1.5 rounded-[5px] px-2.5 text-ui font-medium transition-colors duration-150 ${
-          option.value === value ? 'bg-selected text-ink shadow-[0_1px_2px_rgb(0_0_0/0.12)]' : 'text-ink-3 hover:text-ink'
+          option.value === value ? 'bg-selected text-selected-ink shadow-[0_1px_2px_rgb(0_0_0/0.12)]' : 'text-ink-3 hover:text-ink'
         }`}
       >
         {option.icon && <span className="max-sm:hidden">{option.icon}</span>}

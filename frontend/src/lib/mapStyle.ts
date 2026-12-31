@@ -2,21 +2,20 @@
  * Map paint. Mapbox layers can't read CSS variables, so the few colours the map
  * needs are repeated here per theme; keep them in step with index.css.
  */
-import type { CircleLayerSpecification, ExpressionSpecification, HeatmapLayerSpecification, Map as MapboxMap, SymbolLayerSpecification } from 'mapbox-gl';
+import type { CircleLayerSpecification, ExpressionSpecification, HeatmapLayerSpecification, LineLayerSpecification, Map as MapboxMap, SymbolLayerSpecification } from 'mapbox-gl';
 
 type MapPalette = {
   style: string;
   land: string;
   water: string;
   space: string;
-  /** Event counts, low to high. One hue, so red stays reserved for conflict. */
+  /** Event density, low to high. Cool to bright, so red stays reserved for conflict. */
   ramp: [string, string, string, string, string];
   volume: string;
   conflict: string;
   elevated: string;
   coop: string;
   neutral: string;
-  caution: string;
   outline: string;
   ink: string;
   label: string;
@@ -24,41 +23,39 @@ type MapPalette = {
 
 const DARK: MapPalette = {
   style: 'mapbox://styles/mapbox/dark-v11',
-  land: '#2b3239',
-  water: '#1b2126',
-  space: '#0e1114',
-  ramp: ['#2f6476', '#4c92a8', '#72bcd4', '#a9dcec', '#eefafd'],
-  volume: '#72bcd4',
-  conflict: '#e67e73',
-  elevated: '#e0955f',
-  coop: '#5fbfa9',
-  neutral: '#93a0ac',
-  caution: '#d9b36a',
-  outline: '#191e22',
-  ink: '#e9ecee',
-  label: '#8f9aa4',
+  land: '#463c32',
+  water: '#1b302d',
+  space: '#1a1613',
+  ramp: ['#2f7d70', '#4fb39d', '#a3d18f', '#ecdc8a', '#fff3cf'],
+  volume: '#6fcdb7',
+  conflict: '#f0705f',
+  elevated: '#f0a24f',
+  coop: '#8dc77a',
+  neutral: '#b5a797',
+  outline: '#1b302d',
+  ink: '#f8f1e8',
+  label: '#c4b6a4',
 };
 
 const LIGHT: MapPalette = {
   style: 'mapbox://styles/mapbox/light-v11',
-  land: '#fbfbfb',
-  water: '#dbe2e6',
-  space: '#f4f5f6',
-  ramp: ['#9ccbd9', '#5fa6bd', '#2f829f', '#145f7a', '#0b3b4d'],
-  volume: '#17708f',
-  conflict: '#bf4338',
-  elevated: '#b3561c',
-  coop: '#1a7c69',
-  neutral: '#6b7680',
-  caution: '#b07a12',
+  land: '#fdf9f1',
+  water: '#bddcd4',
+  space: '#f5eee2',
+  ramp: ['#8ccdbd', '#3fa38f', '#13796b', '#0d534b', '#0a3431'],
+  volume: '#0f7a6b',
+  conflict: '#d6493a',
+  elevated: '#ea9436',
+  coop: '#3f7a34',
+  neutral: '#8a7c6b',
   outline: '#ffffff',
-  ink: '#181d21',
-  label: '#6f7a84',
+  ink: '#2a211a',
+  label: '#75685a',
 };
 
 export const mapPalette = (isDark: boolean) => (isDark ? DARK : LIGHT);
 
-const RAMP_STOPS = [0.1, 0.3, 0.55, 0.8, 1];
+const RAMP_STOPS = [0.06, 0.25, 0.5, 0.75, 1];
 
 export const rampGradient = (isDark: boolean) => `linear-gradient(to right, ${mapPalette(isDark).ramp.join(', ')})`;
 
@@ -80,7 +77,7 @@ export function heatmapPaint(isDark: boolean): NonNullable<HeatmapLayerSpecifica
   const alphas = [0.4, 0.65, 0.8, 0.9, 0.95];
   return {
     'heatmap-weight': WEIGHT,
-    'heatmap-intensity': ['interpolate', ['linear'], ['zoom'], 0, 0.5, 1, 0.6, 2, 0.95, 6, 1.3, 9, 1.6],
+    'heatmap-intensity': ['interpolate', ['linear'], ['zoom'], 0, 0.2, 1, 0.28, 2, 0.45, 4, 0.8, 9, 1.4],
     'heatmap-radius': ['interpolate', ['linear'], ['zoom'], 0, 8, 1, 13, 3, 22, 6, 28, 9, 34],
     'heatmap-color': [
       'interpolate', ['linear'], ['heatmap-density'],
@@ -144,14 +141,17 @@ export function popularPaint(isDark: boolean): NonNullable<CircleLayerSpecificat
   };
 }
 
-/** Populated latitudes; Antarctica and the high Arctic would only cost space. */
-export const WORLD_BOUNDS: [[number, number], [number, number]] = [[-150, -58], [178, 73]];
+/** Centred so Antarctica and the high Arctic, rather than people, fall off the edges. */
+const WORLD_CENTER: [number, number] = [12, 24];
+
+/** Camera that shows every longitude once in a flat map of the given width. */
+export const worldView = (width: number) => ({ center: WORLD_CENTER, zoom: Math.log2(width / 512) });
 
 /** Past this zoom, country bubbles give way to the areas inside each country. */
 export const COUNTRY_MAX_ZOOM = 4.2;
 
 /** Bubbles shrink on a small world map and grow as countries spread apart. */
-const ZOOM_SCALE: [zoom: number, scale: number][] = [[0, 0.42], [0.9, 0.7], [1.6, 0.95], [4, 1.35]];
+const ZOOM_SCALE: [zoom: number, scale: number][] = [[0, 0.4], [0.9, 0.62], [1.6, 0.85], [4, 1.35]];
 
 const scaleAt = (zoom: number) => {
   const next = ZOOM_SCALE.findIndex(([stop]) => stop >= zoom);
@@ -191,8 +191,8 @@ export function bubblePaint(isDark: boolean): NonNullable<CircleLayerSpecificati
   return {
     'circle-color': color,
     'circle-radius': countrySize(LOW_RADIUS, HIGH_RADIUS),
-    'circle-opacity': ['case', ['>', score, 50], 0.42, 0.26],
-    'circle-stroke-width': 1.25,
+    'circle-opacity': ['case', ['>', score, 50], 0.85, 0.5],
+    'circle-stroke-width': 1.5,
     'circle-stroke-color': color,
   };
 }
@@ -207,23 +207,32 @@ export function unusualRingPaint(isDark: boolean): NonNullable<CircleLayerSpecif
 }
 
 export const bubbleLabelLayout: NonNullable<SymbolLayerSpecification['layout']> = {
-  // On a phone-sized world only the countries that matter most are named.
-  'text-field': [
-    'step', ['zoom'],
-    ['case', ['any', ['>', ['coalesce', ['get', 'score'], 0], 65], ['>', ['get', 'total'], 2000]], ['get', 'name'], ''],
-    0.6, ['get', 'name'],
-  ],
+  'text-field': ['get', 'name'],
   'text-font': ['DIN Pro Medium', 'Arial Unicode MS Regular'],
   'text-size': LABEL_SIZE,
-  'text-variable-anchor': ['top', 'right', 'left', 'bottom'],
+  'text-variable-anchor': ['left', 'right', 'top', 'bottom', 'top-left', 'top-right', 'bottom-left', 'bottom-right'],
   // In ems: the bubble radius plus a gap that clears the unusual ring, over the text size.
-  'text-radial-offset': countrySize(LOW_RADIUS, HIGH_RADIUS, LABEL_SIZE, 6),
+  'text-radial-offset': countrySize(LOW_RADIUS, HIGH_RADIUS, LABEL_SIZE, 7),
   'text-justify': 'auto',
   'text-max-width': 8,
-  'text-padding': 3,
+  'text-padding': 1,
   // High threat first, then volume: those labels win when space is short.
   'symbol-sort-key': ['-', 0, ['+', ['get', 'total'], ['*', 200, ['coalesce', ['get', 'score'], 0]]]],
 };
+
+/** Reserves each bubble's footprint in Mapbox's label placement. */
+export const bubbleObstacleLayout = (image: string, imageSize: number): NonNullable<SymbolLayerSpecification['layout']> => ({
+  'icon-image': image,
+  'icon-size': countrySize(LOW_RADIUS, HIGH_RADIUS, imageSize / 2),
+  'icon-padding': 0,
+  'icon-allow-overlap': true,
+  'icon-ignore-placement': false,
+});
+
+export const leaderPaint = (isDark: boolean): NonNullable<LineLayerSpecification['paint']> => ({
+  'line-color': mapPalette(isDark).label,
+  'line-width': 1,
+});
 
 export function bubbleLabelPaint(isDark: boolean): NonNullable<SymbolLayerSpecification['paint']> {
   const { ink, land } = mapPalette(isDark);

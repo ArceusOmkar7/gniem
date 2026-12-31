@@ -42,5 +42,12 @@ export function usePreviousPulse(themeCategory: string | null) {
     staleTime: 1000 * 60 * 30,
     retry: 1,
   });
-  return { previous: isLocal ? query.data : undefined, days };
+  const trend = useQuery({
+    queryKey: ['daily-trend', [start, end], eventRootCodes, geoFilter, themeCategory],
+    queryFn: () => apiService.getDailyTrend(start, end, eventRootCodes, geoFilter, themeCategory),
+    enabled: dateWindowReady && isLocal,
+    staleTime: 1000 * 60 * 30,
+    retry: 1,
+  });
+  return { previous: isLocal ? query.data : undefined, previousTrend: isLocal ? trend.data?.data ?? [] : [], days };
 }

@@ -9,12 +9,20 @@ export type BarListItem = {
 };
 
 /** Ranked values. The bar sits under the label so long names are never squeezed. */
-export const BarList = ({ items, unit }: { items: BarListItem[]; unit: string }) => {
+export const BarList = ({
+  items,
+  unit,
+  color = 'bg-accent',
+}: {
+  items: BarListItem[];
+  unit: string;
+  color?: string;
+}) => {
   const max = Math.max(1, ...items.map((item) => item.value));
   return (
     <ol className="flex flex-col px-5 pb-4">
       {items.map((item) => (
-        <li key={item.key} className="flex h-12 items-center gap-3">
+        <li key={item.key} className="flex h-11 items-center gap-3">
           {item.leading}
           <div className="min-w-0 flex-1">
             <div className="flex items-baseline justify-between gap-3">
@@ -36,7 +44,7 @@ export const BarList = ({ items, unit }: { items: BarListItem[]; unit: string })
             </div>
             <div className="mt-1.5 h-1 rounded-full bg-raised">
               <div
-                className="h-full rounded-full bg-accent/50"
+                className={`h-full rounded-full ${color}`}
                 style={{ width: `${(item.value / max) * 100}%` }}
               />
             </div>

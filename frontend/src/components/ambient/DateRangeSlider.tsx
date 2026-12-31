@@ -306,7 +306,7 @@ export const DateRangeSlider = () => {
               aria-pressed={active}
               onClick={() => applyPreset(preset)}
               className={`h-7 rounded-[5px] text-ui font-medium transition-colors duration-150 ${
-                active ? 'bg-selected text-ink shadow-[0_1px_2px_rgb(0_0_0/0.12)]' : 'text-ink-3 hover:text-ink'
+                active ? 'bg-selected text-selected-ink shadow-[0_1px_2px_rgb(0_0_0/0.12)]' : 'text-ink-3 hover:text-ink'
               }`}
             >
               {preset.label}

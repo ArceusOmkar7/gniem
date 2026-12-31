@@ -1,11 +1,11 @@
 /** Shared readings of the 0-100 threat score, Goldstein scale and tone. */
 
-export type Severity = { label: string; text: string; bg: string };
+export type Severity = { label: string; text: string; bg: string; pill: string };
 
-const LOW: Severity = { label: 'Low', text: 'text-good', bg: 'bg-good' };
-const MODERATE: Severity = { label: 'Moderate', text: 'text-caution', bg: 'bg-caution' };
-const ELEVATED: Severity = { label: 'Elevated', text: 'text-elevated', bg: 'bg-elevated' };
-const CRITICAL: Severity = { label: 'Critical', text: 'text-conflict', bg: 'bg-conflict' };
+const LOW: Severity = { label: 'Low', text: 'text-good', bg: 'bg-good', pill: 'bg-good/15' };
+const MODERATE: Severity = { label: 'Moderate', text: 'text-caution', bg: 'bg-caution', pill: 'bg-caution/15' };
+const ELEVATED: Severity = { label: 'Elevated', text: 'text-elevated', bg: 'bg-elevated-fill', pill: 'bg-elevated/15' };
+const CRITICAL: Severity = { label: 'Critical', text: 'text-conflict', bg: 'bg-conflict-fill', pill: 'bg-conflict/15' };
 
 /** Thresholds are mirrored in the backend: 0-30, 31-50, 51-70, 71-100. */
 export function threatSeverity(score: number): Severity {

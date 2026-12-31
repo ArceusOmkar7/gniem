@@ -4,14 +4,14 @@ import { COUNTRY_MAX_ZOOM, countryRadius, mapPalette, rampGradient, volumeRadius
 import { useStore } from '../../store/useStore';
 import { UnusualMark } from '../ui/UnusualTag';
 
-const Swatch = ({ color, diameter }: { color: string; diameter: number }) => (
+const Swatch = ({ color, diameter, solid = false }: { color: string; diameter: number; solid?: boolean }) => (
   <span
     className="block shrink-0 rounded-full border"
     style={{
       width: diameter,
       height: diameter,
       borderColor: color,
-      background: `color-mix(in srgb, ${color} 32%, transparent)`,
+      background: `color-mix(in srgb, ${color} ${solid ? 85 : 50}%, transparent)`,
     }}
   />
 );
@@ -72,10 +72,11 @@ export const MapLegend = ({ zoom, isAggregated }: { zoom: number; isAggregated: 
   ) : zoom < COUNTRY_MAX_ZOOM ? (
     <>
       <h2 className="text-ui font-medium text-ink">Events per country</h2>
-      <Sizes sizes={[100, 500, 2000]} radius={(size) => countryRadius(size, zoom)} color={palette.volume} />
+      <Sizes sizes={[100, 500, 2000]} radius={(size) => countryRadius(size, zoom)} color={palette.neutral} />
       <Keys>
-        <Key mark={<Swatch color={palette.conflict} diameter={11} />}>Critical threat</Key>
-        <Key mark={<Swatch color={palette.elevated} diameter={11} />}>Elevated threat</Key>
+        <Key mark={<Swatch color={palette.conflict} diameter={11} solid />}>Critical threat</Key>
+        <Key mark={<Swatch color={palette.elevated} diameter={11} solid />}>Elevated threat</Key>
+        <Key mark={<Swatch color={palette.volume} diameter={11} />}>Low or moderate</Key>
         <Key mark={<UnusualMark className="size-4" />}>Unusual activity</Key>
       </Keys>
     </>
