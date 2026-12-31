@@ -21,7 +21,7 @@ export const SentimentPanel = ({
   themeCategory: string | null;
   className?: string;
 }) => {
-  const { data, isError } = usePulse(themeCategory);
+  const { data, isError } = usePulse(themeCategory, true);
 
   const sentiment = data?.sentiment;
   const tone = data?.avg_global_tone;

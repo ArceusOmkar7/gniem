@@ -28,6 +28,7 @@ export const CountryBubbles = ({
   zoom,
   globeCenter,
   bounds,
+  reserved,
   show = 'bubbles',
 }: {
   data: FeatureCollection<Point, CountryBubble>;
@@ -36,6 +37,8 @@ export const CountryBubbles = ({
   globeCenter?: [number, number];
   /** Visible area, for a map small enough that labels could be cut off. */
   bounds?: Bounds;
+  /** Top-left corner taken by an overlay; labels keep out of it. */
+  reserved?: { width: number; height: number };
   /** "names" keeps only the country names, for reading a heatmap. */
   show?: 'bubbles' | 'names' | 'none';
 }) => {
@@ -49,8 +52,8 @@ export const CountryBubbles = ({
     const features = step < COMPACT_ZOOM ? data.features.filter((f) => standsOut(f.properties)) : data.features;
     const projection =
       lon !== undefined && lat !== undefined ? globeProjection(step, [lon, lat]) : flatProjection(step);
-    return layoutBubbles({ ...data, features }, projection, step, { namesOnly: show === 'names', bounds });
-  }, [data, step, lon, lat, bounds, show]);
+    return layoutBubbles({ ...data, features }, projection, step, { namesOnly: show === 'names', bounds, reserved });
+  }, [data, step, lon, lat, bounds, reserved, show]);
 
   const marks = show === 'bubbles' ? 'visible' : 'none';
   const names = show === 'none' ? 'none' : 'visible';

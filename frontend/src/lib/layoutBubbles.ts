@@ -131,7 +131,11 @@ export function layoutBubbles(
   data: FeatureCollection<Point, CountryBubble>,
   map: Projection,
   zoom: number,
-  { namesOnly = false, bounds }: { namesOnly?: boolean; bounds?: Bounds } = {}
+  {
+    namesOnly = false,
+    bounds,
+    reserved,
+  }: { namesOnly?: boolean; bounds?: Bounds; reserved?: { width: number; height: number } } = {}
 ) {
   // Labels stay inside the frame when the caller knows what it is.
   const topLeft = bounds && map.to([bounds[0], bounds[3]]);
@@ -181,6 +185,8 @@ export function layoutBubbles(
   const placed: Box[] = bottomRight
     ? [{ left: bottomRight.x - 36, right: bottomRight.x, top: bottomRight.y - 36, bottom: bottomRight.y }]
     : [];
+  if (topLeft && reserved)
+    placed.push({ left: topLeft.x, right: topLeft.x + reserved.width, top: topLeft.y, bottom: topLeft.y + reserved.height });
   const drawn: [Pixel, Pixel][] = [];
   const labels: Feature<Point, Label>[] = [];
 

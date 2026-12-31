@@ -1,38 +1,40 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { useQuery } from '@tanstack/react-query';
-import { Calendar, ChevronDown, LayoutDashboard, ListFilter, Map as MapIcon, Moon, SlidersHorizontal, Sun, X } from 'lucide-react';
+import { Calendar, ChevronDown, ListFilter, Moon, SlidersHorizontal, Sun, X } from 'lucide-react';
 
 import { DateRangeSlider } from './components/ambient/DateRangeSlider';
 import { EventTrendChart } from './components/ambient/EventTrendChart';
 import { GeoFilterBar } from './components/ambient/GeoFilterBar';
-import { GlobalStatsTicker } from './components/ambient/GlobalStatsTicker';
-import { KpiStrip } from './components/ambient/KpiStrip';
 import { LiveNewsWall } from './components/ambient/LiveNewsWall';
 import { SearchableDropdown, type DropdownOption } from './components/ambient/SearchableDropdown';
 import { SentimentPanel } from './components/ambient/SentimentPanel';
-import { SpikeAlertsCard } from './components/ambient/SpikeAlertsCard';
 import { TopEntitiesPanel } from './components/ambient/TopEntitiesPanel';
 import { TopSourcesPanel } from './components/ambient/TopSourcesPanel';
-import { TopThreatCard } from './components/ambient/TopThreatCard';
 import { GlobalEventMap } from './components/map/GlobalEventMap';
 import { MinimalEventMap } from './components/map/MinimalEventMap';
 import { IntelligencePanel } from './components/tables/IntelligencePanel';
 import { SystemControlPanel } from './components/tables/SystemControlPanel';
 import { TrendingNewsFeed } from './components/tables/TrendingNewsFeed';
 import { Logo } from './components/ui/Logo';
+import { CountryName } from './components/ui/CountryName';
 import { Segmented } from './components/ui/Segmented';
+import { CountryTable } from './components/workspace/CountryTable';
+import { Headline } from './components/workspace/Headline';
+import { Timeline } from './components/workspace/Timeline';
+import { useCountries } from './hooks/useCountries';
 import { useDismiss } from './hooks/useDismiss';
 import { formatAgo, formatRange } from './lib/format';
+import { toIsoDay } from './lib/dateWindow';
 import { CATEGORY_ROOT_CODES } from './lib/gdelt-lookups';
 import { apiService } from './services/api';
 import { useStore } from './store/useStore';
 
-function toIsoDateLocal(d: Date): string {
-  const year = d.getFullYear();
-  const month = String(d.getMonth() + 1).padStart(2, '0');
-  const day = String(d.getDate()).padStart(2, '0');
-  return `${year}-${month}-${day}`;
-}
+type View = 'overview' | 'map' | 'coverage';
+const VIEWS: { value: View; label: string }[] = [
+  { value: 'overview', label: 'Overview' },
+  { value: 'map', label: 'Map' },
+  { value: 'coverage', label: 'Coverage' },
+];
 
 const CATEGORIES: DropdownOption[] = [
   { value: 'ALL', label: 'All' },
@@ -61,6 +63,8 @@ function App() {
     setEventRootCodes,
     geoFilter,
     setGeoFilter,
+    scope,
+    selectedCountry,
     isDarkTheme,
     setIsDarkTheme,
   } = useStore();
@@ -69,13 +73,14 @@ function App() {
   useEffect(() => {
     document.documentElement.setAttribute('data-theme', isDarkTheme ? 'dark' : 'light');
   }, [isDarkTheme]);
-  const [viewMode, setViewMode] = useState<'dashboard' | 'map'>('dashboard');
+  const [viewMode, setViewMode] = useState<View>('overview');
   const [activeCategory, setActiveCategory] = useState('ALL');
   const [activeThemeCategory, setActiveThemeCategory] = useState<string | null>(null);
   const [showDateSlider, setShowDateSlider] = useState(false);
   const [showSystemPanel, setShowSystemPanel] = useState(false);
   const [showMobileFilters, setShowMobileFilters] = useState(false);
   const hasAlignedDateWindow = useRef(false);
+  const { nameOf } = useCountries();
   const datePopoverRef = useRef<HTMLDivElement>(null);
   const systemPanelRef = useRef<HTMLDivElement>(null);
   useDismiss(datePopoverRef, showDateSlider, () => setShowDateSlider(false));
@@ -131,7 +136,7 @@ function App() {
       const alignedEnd = hotTierEnd;
       const alignedStart = new Date(alignedEnd);
       alignedStart.setDate(alignedEnd.getDate() - 6);
-      setDateRange([toIsoDateLocal(alignedStart), toIsoDateLocal(alignedEnd)]);
+      setDateRange([toIsoDay(alignedStart), toIsoDay(alignedEnd)]);
     }
 
     hasAlignedDateWindow.current = true;
@@ -182,99 +187,54 @@ function App() {
 
   return (
     <div className="flex h-dvh w-screen flex-col overflow-hidden bg-canvas text-ink">
-      <header className="relative z-50 shrink-0 border-b border-line bg-panel">
-        <div className="brand-bar bg-panel text-ink">
-        <div className="flex h-14 items-center gap-3 px-4 sm:gap-4 sm:px-5">
-          <div className="flex items-center gap-2">
-            <Logo className="size-6.5" />
-            <h1 className="text-base font-semibold tracking-[-0.01em] max-[430px]:sr-only">GNIEM</h1>
-          </div>
-
-          <Segmented
-            label="View"
-            value={viewMode}
-            onChange={setViewMode}
-            options={[
-              { value: 'dashboard', label: 'Dashboard', icon: <LayoutDashboard size={14} /> },
-              { value: 'map', label: 'Map', icon: <MapIcon size={14} /> },
-            ]}
-          />
-
-          <div className="-mr-2 ml-auto flex items-center gap-1">
-            <span className="flex items-center gap-2 text-xs whitespace-nowrap text-ink-3 max-sm:gap-1.5 sm:mr-2">
-              <span className={`size-1.5 rounded-full ${healthQuery.isError ? 'bg-conflict' : 'bg-good'}`} />
-              {healthQuery.isError ? (
-                'Offline'
-              ) : lastSync ? (
-                <span>
-                  <span className="max-sm:hidden">Synced </span>
-                  {formatAgo(lastSync)}
-                </span>
-              ) : (
-                'Connecting'
-              )}
-            </span>
-            <button
-              type="button"
-              onClick={() => setIsDarkTheme(!isDarkTheme)}
-              className="icon-button"
-              aria-label={isDarkTheme ? 'Switch to light theme' : 'Switch to dark theme'}
-              title={isDarkTheme ? 'Light theme' : 'Dark theme'}
-            >
-              {isDarkTheme ? <Sun size={16} /> : <Moon size={16} />}
-            </button>
-            <button
-              type="button"
-              onClick={() => setShowSystemPanel(true)}
-              className="icon-button"
-              aria-label="System settings"
-              title="System"
-            >
-              <SlidersHorizontal size={16} />
-            </button>
-          </div>
+      <header className="relative z-50 flex shrink-0 flex-wrap items-center gap-x-3 gap-y-2 bg-brand-bar px-4 py-2 sm:px-5">
+        <div className="on-brand flex items-center gap-2 text-ink">
+          <Logo className="size-6.5" />
+          <h1 className="mr-1 text-base font-semibold tracking-[-0.01em] max-[430px]:sr-only">GNIEM</h1>
         </div>
 
-        </div>
+        <Segmented label="View" value={viewMode} onChange={setViewMode} options={VIEWS} className="on-brand" />
 
-        <div className="flex flex-wrap items-center gap-2 px-4 py-2 sm:px-5">
-          <div className="relative shrink-0" ref={datePopoverRef}>
-            <button
-              type="button"
-              onClick={() => setShowDateSlider((open) => !open)}
-              aria-expanded={showDateSlider}
-              aria-haspopup="dialog"
-              className="control"
-            >
-              <Calendar size={14} className="text-ink-3" />
-              <span className="text-ink tabular-nums">{formatRange(dateRange[0], dateRange[1])}</span>
-              <ChevronDown size={14} className="-mr-1 text-ink-3" />
-            </button>
-            {showDateSlider && (
-              <div
-                role="dialog"
-                aria-label="Date range"
-                className="fixed left-4 z-50 mt-1.5 w-[min(32rem,calc(100vw-2rem))] sm:left-5 animate-pop rounded-panel border border-line-strong bg-panel shadow-pop"
-              >
-                <DateRangeSlider />
-              </div>
-            )}
-          </div>
-
+        <span className="on-brand h-5 w-px bg-edge max-xl:hidden" />
+        <div className="relative shrink-0 max-sm:order-1" ref={datePopoverRef}>
           <button
             type="button"
-            onClick={() => setShowMobileFilters((open) => !open)}
-            aria-expanded={showMobileFilters}
-            className="control sm:hidden"
+            onClick={() => setShowDateSlider((open) => !open)}
+            aria-expanded={showDateSlider}
+            aria-haspopup="dialog"
+            className="on-brand control"
           >
-            <ListFilter size={14} className="text-ink-3" />
-            Filters
-            {activeFilterCount > 0 && (
-              <span className="rounded-full bg-accent px-1.5 text-xs font-semibold text-accent-ink">{activeFilterCount}</span>
-            )}
+            <Calendar size={14} className="text-ink-3" />
+            <span className="text-ink tabular-nums">{formatRange(dateRange[0], dateRange[1])}</span>
+            <ChevronDown size={14} className="-mr-1 text-ink-3" />
           </button>
+          {showDateSlider && (
+            <div
+              role="dialog"
+              aria-label="Date range"
+              className="absolute top-full left-0 z-50 mt-1.5 w-[min(26rem,calc(100vw-2rem))] animate-pop rounded-panel border border-line-strong bg-panel shadow-pop"
+            >
+              <DateRangeSlider />
+            </div>
+          )}
+        </div>
+        <button
+          type="button"
+          onClick={() => setShowMobileFilters((open) => !open)}
+          aria-expanded={showMobileFilters}
+          aria-label="Filters"
+          className="on-brand control max-sm:order-1 xl:hidden"
+        >
+          <ListFilter size={14} className="text-ink-3" />
+          Filters
+          {activeFilterCount > 0 && (
+            <span className="rounded-full bg-accent px-1.5 text-xs font-semibold text-accent-ink">{activeFilterCount}</span>
+          )}
+        </button>
 
-          <div className={`${showMobileFilters ? 'flex' : 'hidden'} flex-wrap items-center gap-2 max-sm:basis-full sm:contents`}>
+        <div
+          className={`${showMobileFilters ? 'flex' : 'hidden'} order-2 flex-wrap items-center gap-2 max-xl:basis-full xl:order-none xl:flex`}
+        >
           <SearchableDropdown
             title="Category"
             value={activeCategory}
@@ -287,73 +247,97 @@ function App() {
             title="Theme"
             value={activeThemeCategory}
             options={themeOptions}
-            placeholder="All themes"
+            placeholder="All"
             onChange={setActiveThemeCategory}
           />
           <GeoFilterBar />
-
           {isFiltered && (
             <button
               type="button"
               onClick={clearFilters}
-              className="inline-flex h-8 shrink-0 items-center gap-1.5 rounded-control px-2 text-ui whitespace-nowrap text-ink-2 hover:text-ink pointer-coarse:h-11"
+              aria-label="Clear filters"
+              className="on-brand inline-flex h-8 shrink-0 items-center gap-1.5 rounded-control px-2 text-ui whitespace-nowrap text-ink-2 hover:text-ink pointer-coarse:h-11"
             >
               <X size={14} />
-              Clear filters
+              Clear
             </button>
           )}
-          </div>
+        </div>
+
+        <div className="on-brand -mr-2 ml-auto flex items-center gap-1">
+          <span className="mr-2 flex items-center gap-2 text-xs whitespace-nowrap text-ink-3 max-sm:hidden">
+            <span className={`size-1.5 rounded-full ${healthQuery.isError ? 'bg-conflict' : 'bg-good'}`} />
+            {healthQuery.isError ? 'Offline' : lastSync ? `Synced ${formatAgo(lastSync)}` : 'Connecting'}
+          </span>
+          <button
+            type="button"
+            onClick={() => setIsDarkTheme(!isDarkTheme)}
+            className="icon-button"
+            aria-label={isDarkTheme ? 'Switch to light theme' : 'Switch to dark theme'}
+            title={isDarkTheme ? 'Light theme' : 'Dark theme'}
+          >
+            {isDarkTheme ? <Sun size={16} /> : <Moon size={16} />}
+          </button>
+          <button
+            type="button"
+            onClick={() => setShowSystemPanel(true)}
+            className="icon-button"
+            aria-label="System settings"
+            title="System"
+          >
+            <SlidersHorizontal size={16} />
+          </button>
         </div>
       </header>
 
+      {/* One screen: panes share hairlines and scroll on their own. Phones get a single page. */}
       <div className="relative flex min-h-0 flex-1">
         <main className="flex min-w-0 flex-1 flex-col">
-          {viewMode === 'dashboard' ? (
-            <div className="flex-1 overflow-y-auto p-4 sm:p-5">
-              {/* Column count follows the space left beside the side panel, not the window. */}
-              <div className="@container mx-auto max-w-[115rem]">
-                <div className="grid grid-cols-1 gap-4 @4xl:grid-cols-12">
-                  <div className="@container @4xl:col-span-12">
-                    <KpiStrip themeCategory={activeThemeCategory} />
-                  </div>
-
-                  <MinimalEventMap
-                    themeCategory={activeThemeCategory}
-                    onExpand={() => setViewMode('map')}
-                    className="h-88 @4xl:col-span-8 @4xl:h-[27.5rem]"
-                  />
-                  <TopThreatCard className="@4xl:col-span-4 @4xl:h-[27.5rem]" />
-
-                  <div className="min-w-0 @4xl:col-span-8">
-                    <TrendingNewsFeed
-                      category={activeCategory}
-                      title={activeCategory === 'ALL' ? 'Recent events' : `${categoryLabel} events`}
-                      themeCategory={activeThemeCategory}
-                    />
-                  </div>
-                  <SpikeAlertsCard className="@4xl:col-span-4" />
-
-                  <EventTrendChart themeCategory={activeThemeCategory} className="@4xl:col-span-8" />
-                  <SentimentPanel themeCategory={activeThemeCategory} className="@4xl:col-span-4" />
-
-                  <TopEntitiesPanel themeCategory={activeThemeCategory} className="@4xl:col-span-4" />
-                  <TopSourcesPanel themeCategory={activeThemeCategory} className="@4xl:col-span-4" />
-
-                  <LiveNewsWall className="@4xl:col-span-4" />
-                </div>
-              </div>
+          {viewMode === 'overview' ? (
+            <div className="flex min-h-0 flex-1 flex-col gap-px overflow-y-auto bg-line max-lg:*:shrink-0">
+              <Headline themeCategory={activeThemeCategory} />
+              <CountryTable className="lg:hidden" />
+              <MinimalEventMap themeCategory={activeThemeCategory} className="hidden min-h-64 flex-[1.15] lg:block 2xl:flex-[1.7]" />
+              <Timeline themeCategory={activeThemeCategory} className="shrink-0" />
+              <TrendingNewsFeed
+                category={activeCategory}
+                title={activeCategory === 'ALL' ? 'Events' : `${categoryLabel} events`}
+                themeCategory={activeThemeCategory}
+                className="lg:min-h-60 lg:flex-1"
+              />
             </div>
-          ) : (
-            <>
+          ) : viewMode === 'map' ? (
+            <div className="flex min-h-0 flex-1 flex-col gap-px bg-line">
               <div className="relative min-h-0 flex-1">
                 <GlobalEventMap themeCategory={activeThemeCategory} />
               </div>
-              <GlobalStatsTicker themeCategory={activeThemeCategory} />
-            </>
+              <Timeline themeCategory={activeThemeCategory} className="shrink-0" />
+            </div>
+          ) : (
+            <div className="@container flex min-h-0 flex-1 flex-col overflow-y-auto">
+              <h2 className="flex min-w-0 shrink-0 items-baseline gap-[0.3em] border-b border-line bg-lead px-4 py-3.5 font-serif text-xl leading-7 font-semibold text-ink sm:px-5">
+                <span className="shrink-0">Coverage of</span>
+                {scope ? <CountryName display={nameOf(scope)} code={scope} /> : 'the world'}
+                <span className="ml-2 shrink-0 font-sans text-ui font-normal text-ink-3 tabular-nums max-sm:hidden">
+                  {formatRange(dateRange[0], dateRange[1])}
+                </span>
+              </h2>
+              <div className="grid flex-1 grid-cols-1 gap-px bg-line [--radius-panel:0px] *:border-0 @4xl:grid-cols-12 @4xl:grid-rows-[minmax(17rem,1fr)_auto]">
+                <EventTrendChart themeCategory={activeThemeCategory} className="@4xl:col-span-8" />
+                <SentimentPanel themeCategory={activeThemeCategory} className="@4xl:col-span-4" />
+                <TopEntitiesPanel themeCategory={activeThemeCategory} className="@4xl:col-span-4" />
+                <TopSourcesPanel themeCategory={activeThemeCategory} className="@4xl:col-span-4" />
+                <LiveNewsWall className="@4xl:col-span-4" />
+              </div>
+            </div>
           )}
         </main>
 
-        <IntelligencePanel />
+        {/* The rail: the country table, or whatever was opened from it. */}
+        <div className="flex shrink-0 flex-col border-line max-lg:contents lg:w-96 lg:border-l xl:w-114">
+          <CountryTable className={selectedCountry ? 'hidden' : 'flex-1 max-lg:hidden'} />
+          <IntelligencePanel />
+        </div>
       </div>
 
       {showSystemPanel && (

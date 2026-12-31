@@ -2,30 +2,17 @@ import { useQuery } from '@tanstack/react-query';
 
 import { apiService } from '../services/api';
 import { useStore } from '../store/useStore';
+import { useScopedGeo } from './useScopedGeo';
 
-export function useDailyTrend(themeCategory: string | null) {
-  const { dateRange, dateWindowReady, eventRootCodes, geoFilter } = useStore();
+/** Events and conflict events per day, for the selected range unless another is given. */
+export function useDailyTrend(themeCategory: string | null, range?: [string, string] | null) {
+  const { dateRange, dateWindowReady, eventRootCodes } = useStore();
+  const geo = useScopedGeo();
+  const days = range === undefined ? dateRange : range;
   return useQuery({
-    queryKey: ['daily-trend', dateRange, eventRootCodes, geoFilter, themeCategory],
-    queryFn: () => apiService.getDailyTrend(dateRange[0], dateRange[1], eventRootCodes, geoFilter, themeCategory),
-    enabled: dateWindowReady,
+    queryKey: ['daily-trend', days, eventRootCodes, geo, themeCategory],
+    queryFn: () => apiService.getDailyTrend(days![0], days![1], eventRootCodes, geo, themeCategory),
+    enabled: dateWindowReady && !!days,
     staleTime: 60_000,
   });
-}
-
-/** Events per day in one country, whatever the country filter says. */
-export function useCountryTrend(countryCode: string | null | undefined) {
-  const { dateRange, eventRootCodes } = useStore();
-  const { data } = useQuery({
-    queryKey: ['country-trend', countryCode, dateRange, eventRootCodes],
-    queryFn: () =>
-      apiService.getDailyTrend(dateRange[0], dateRange[1], eventRootCodes, {
-        countryCode: countryCode!,
-        stateName: null,
-        cityName: null,
-      }),
-    enabled: !!countryCode,
-    staleTime: 1000 * 60 * 5,
-  });
-  return data?.data ?? [];
 }

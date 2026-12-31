@@ -1,12 +1,11 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import Map, { AttributionControl, NavigationControl } from 'react-map-gl/mapbox';
 import type { MapMouseEvent, MapRef, ViewState } from 'react-map-gl/mapbox';
-import { Globe, Maximize2 } from 'lucide-react';
+import { Globe } from 'lucide-react';
 
 import { useCountryBubbles, type CountryBubble } from '../../hooks/useCountryBubbles';
 import { useStore } from '../../store/useStore';
-import { COUNTRY_MAX_ZOOM, countryRadius, mapPalette, showBaseCountryLabels, tuneBasemap, overviewView } from '../../lib/mapStyle';
-import { Panel } from '../ui/Panel';
+import { COUNTRY_MAX_ZOOM, mapPalette, showBaseCountryLabels, tuneBasemap, overviewView } from '../../lib/mapStyle';
 import { UnusualMark } from '../ui/UnusualTag';
 import { BubbleTooltip, type HoveredBubble } from './BubbleTooltip';
 import type { Bounds } from '../../lib/layoutBubbles';
@@ -17,15 +16,17 @@ import { SelectedCountry } from './SelectedCountry';
 const TOKEN = import.meta.env.VITE_MAPBOX_ACCESS_TOKEN;
 const HAS_TOKEN = typeof TOKEN === 'string' && TOKEN.trim().length > 0;
 const FOCUS_ZOOM = 3;
+/** Room the key takes in the top-left corner, in px, so no label hides behind it. */
+const KEY = { width: 440, height: 48 };
+const KEY_AND_BUTTON = { width: 590, height: 48 };
 
 type MinimalEventMapProps = {
   themeCategory: string | null;
-  onExpand: () => void;
   className?: string;
 };
 
-export const MinimalEventMap = ({ themeCategory, onExpand, className }: MinimalEventMapProps) => {
-  const { selectedCountry, setSelectedCountry, setSelectedEvent, setViewState, isDarkTheme } = useStore();
+export const MinimalEventMap = ({ themeCategory, className = '' }: MinimalEventMapProps) => {
+  const { selectedCountry, setSelectedCountry, setSelectedEvent, isDarkTheme } = useStore();
   const bubbles = useCountryBubbles(themeCategory, HAS_TOKEN);
   const mapRef = useRef<MapRef>(null);
   const movedView = useRef<ViewState | null>(null);
@@ -84,12 +85,6 @@ export const MinimalEventMap = ({ themeCategory, onExpand, className }: MinimalE
     setHovered(bubble?.properties ? { ...(bubble.properties as CountryBubble), x: event.point.x, y: event.point.y } : null);
   };
 
-  // Carry a panned or zoomed position over to the full map.
-  const expand = () => {
-    if (movedView.current) setViewState({ ...movedView.current, pitch: 0, bearing: 0 });
-    onExpand();
-  };
-
   const keys = [
     { label: 'Critical', color: palette.conflict },
     { label: 'Elevated', color: palette.elevated },
@@ -97,27 +92,7 @@ export const MinimalEventMap = ({ themeCategory, onExpand, className }: MinimalE
   ];
 
   return (
-    <Panel
-      title="Where it’s happening"
-      note="events per country"
-      hideNoteOnPhone
-      className={`overflow-hidden ${className ?? ''}`}
-      actions={
-        <div className="flex gap-2">
-          {focused && (
-            <button type="button" onClick={() => setWorldFor(selectedCountry)} className="control">
-              <Globe size={13} />
-              World
-            </button>
-          )}
-          <button type="button" onClick={expand} className="control">
-            <Maximize2 size={13} />
-            Open map
-          </button>
-        </div>
-      }
-    >
-      <div className="relative min-h-0 flex-1 border-t border-line">
+    <section aria-label="Events per country" className={`relative min-w-0 overflow-hidden ${className}`}>
         {!HAS_TOKEN ? (
           <MapUnavailable />
         ) : (
@@ -155,41 +130,36 @@ export const MinimalEventMap = ({ themeCategory, onExpand, className }: MinimalE
             {!focused && <NavigationControl position="top-right" showCompass={false} />}
             <AttributionControl compact />
             <SelectedCountry />
-            <CountryBubbles data={bubbles} zoom={zoom} bounds={bounds} />
+            <CountryBubbles data={bubbles} zoom={zoom} bounds={bounds} reserved={focused ? KEY_AND_BUTTON : KEY} />
           </Map>
         )}
         <BubbleTooltip hovered={hovered} />
-      </div>
-      {HAS_TOKEN && (
-        <ul className="flex flex-wrap items-center gap-x-5 gap-y-1 border-t border-line px-5 py-2.5 text-xs text-ink-2">
-          {keys.map((key) => (
-            <li key={key.label} className="flex items-center gap-2">
-              <span
-                className={`size-2.5 rounded-full ${key.label === 'Critical' ? 'ring-1 ring-ink' : ''}`}
-                style={{ background: key.color }}
-              />
-              {key.label}
-              <span className="-ml-1 max-sm:hidden">threat</span>
-            </li>
-          ))}
-          <li className="flex items-center gap-2">
-            <UnusualMark />
-            Unusual
-          </li>
-          <li className="flex items-center gap-3 text-ink-3 tabular-nums sm:ml-auto">
-            {[100, 2500].map((size) => (
-              <span key={size} className="flex items-center gap-1.5">
-                <span
-                  className="rounded-full"
-                  style={{ background: palette.quiet, width: countryRadius(size, Math.min(zoom, 1.2)) * 2, height: countryRadius(size, Math.min(zoom, 1.2)) * 2 }}
-                />
-                {size.toLocaleString()}
-              </span>
-            ))}
-          </li>
-        </ul>
-      )}
-    </Panel>
+        <div className="absolute top-3 left-3 z-10 flex gap-2">
+          {HAS_TOKEN && (
+            <ul className="flex h-8 items-center gap-x-4 rounded-control border border-line bg-panel px-3 text-xs text-ink-2">
+              {keys.map((key) => (
+                <li key={key.label} className="flex items-center gap-1.5">
+                  <span
+                    className={`size-2.5 rounded-full ${key.label === 'Critical' ? 'ring-1 ring-ink' : ''}`}
+                    style={{ background: key.color }}
+                  />
+                  {key.label}
+                </li>
+              ))}
+              <li className="flex items-center gap-1.5">
+                <UnusualMark />
+                Unusual
+              </li>
+              <li className="text-ink-3 max-xl:hidden">Size: events</li>
+            </ul>
+          )}
+          {focused && (
+            <button type="button" onClick={() => setWorldFor(selectedCountry)} className="control">
+              <Globe size={13} />
+              Show the world
+            </button>
+          )}
+        </div>
+    </section>
   );
 };
-

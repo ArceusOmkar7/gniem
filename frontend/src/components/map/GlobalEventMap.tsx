@@ -1,5 +1,4 @@
 import React, { useState, useMemo, useRef, useCallback, useEffect } from 'react';
-import { PanelRightClose, PanelRightOpen } from 'lucide-react';
 import Map, { Layer, NavigationControl, Source } from 'react-map-gl/mapbox';
 import type { MapRef, MapMouseEvent } from 'react-map-gl/mapbox';
 import type { Feature, FeatureCollection, Point } from 'geojson';
@@ -20,13 +19,13 @@ import {
   volumeCirclePaint,
   worldView,
 } from '../../lib/mapStyle';
+import type { Bounds } from '../../lib/layoutBubbles';
 import { Segmented } from '../ui/Segmented';
 import { BubbleTooltip, type HoveredBubble } from './BubbleTooltip';
 import { COUNTRY_BUBBLE_LAYER, CountryBubbles } from './CountryBubbles';
 import { MapLegend } from './MapLegend';
 import { MapUnavailable } from './MapUnavailable';
 import { SelectedCountry } from './SelectedCountry';
-import { TopThreatCard } from '../ambient/TopThreatCard';
 
 type BBox = { n: number; s: number; e: number; w: number };
 type PointCollection = FeatureCollection<Point>;
@@ -89,7 +88,6 @@ export const GlobalEventMap: React.FC<{ themeCategory?: string | null }> = ({ th
     setSelectedEvent,
     setSelectedCountry,
     selectedEventId,
-    selectedCountry,
     mapMode,
     setMapMode,
     dateWindowReady,
@@ -113,6 +111,8 @@ export const GlobalEventMap: React.FC<{ themeCategory?: string | null }> = ({ th
     };
     if (isValidBBox(next)) setMapBBox(next);
   }, []);
+
+  const frame = useMemo<Bounds>(() => [mapBBox.w, mapBBox.s, mapBBox.e, mapBBox.n], [mapBBox]);
 
   // ── Snapped query parameters ───────────────────────────────────────────────
   // These are what goes into the React Query cache key. Snapping means many
@@ -144,7 +144,6 @@ export const GlobalEventMap: React.FC<{ themeCategory?: string | null }> = ({ th
 
   const bubbles = useCountryBubbles(themeCategory);
   const [hovered, setHovered] = useState<HoveredBubble | null>(null);
-  const [showThreats, setShowThreats] = useState(true);
 
   // --- Low-zoom overlay: fetch detailed events even when map is aggregated ---
   const popularOverlayQuery = useQuery({
@@ -348,8 +347,7 @@ export const GlobalEventMap: React.FC<{ themeCategory?: string | null }> = ({ th
   const showPopular = showOnlyPopular || mapMode === 'clusters';
 
   return (
-    <div className="flex size-full">
-    <div className="relative min-w-0 flex-1">
+    <div className="relative size-full min-w-0">
       {busy && (
         <div className="absolute inset-x-0 top-0 z-20 h-0.5 overflow-hidden" role="progressbar" aria-label="Loading events">
           <div className="h-full w-1/3 animate-sweep bg-accent" />
@@ -438,12 +436,13 @@ export const GlobalEventMap: React.FC<{ themeCategory?: string | null }> = ({ th
         <CountryBubbles
           data={bubbles}
           zoom={viewState.zoom}
+          bounds={projection === 'mercator' ? frame : undefined}
           globeCenter={projection === 'globe' ? [viewState.longitude, viewState.latitude] : undefined}
           show={showOnlyPopular ? 'none' : mapMode === 'clusters' ? 'bubbles' : 'names'}
         />
       </Map>
 
-      <div className="absolute top-5 left-5 z-10 flex flex-wrap gap-2">
+      <div className="absolute top-4 left-4 z-10 flex flex-wrap gap-2">
         <Segmented
           label="Show"
           value={mapMode}
@@ -472,41 +471,11 @@ export const GlobalEventMap: React.FC<{ themeCategory?: string | null }> = ({ th
         mapResponse?.count === 0 && !busy && <MapNotice>No events here. Zoom out or widen the date range.</MapNotice>
       )}
 
-      {!selectedCountry && !showThreats && (
-        <button
-          type="button"
-          onClick={() => setShowThreats(true)}
-          className="control absolute top-5 right-5 z-10 hidden lg:inline-flex"
-        >
-          <PanelRightOpen size={14} className="text-ink-3" />
-          Highest threat
-        </button>
-      )}
-
       <BubbleTooltip hovered={hovered} />
 
       <MapLegend zoom={viewState.zoom} isAggregated={mapResponse?.is_aggregated ?? true} />
     </div>
 
-      {/* A column of its own, so it never hides part of the world. The dossier replaces it. */}
-      {!selectedCountry && showThreats && (
-        <TopThreatCard
-          fullHeight
-          className="hidden w-80 shrink-0 rounded-none border-y-0 border-r-0 lg:flex"
-          actions={
-            <button
-              type="button"
-              onClick={() => setShowThreats(false)}
-              className="icon-button -mr-2"
-              aria-label="Hide the threat list"
-              title="Hide"
-            >
-              <PanelRightClose size={15} />
-            </button>
-          }
-        />
-      )}
-    </div>
   );
 };
 

@@ -12,6 +12,11 @@ interface DashboardState {
   setSelectedEvent: (event: Event | null) => void;
   selectedCountry: string | null;
   setSelectedCountry: (countryCode: string | null) => void;
+  /** Country the lists are narrowed to. Survives opening one of its events. */
+  scope: string | null;
+  /** Country under the pointer in the table, echoed on the map. */
+  hoveredCountry: string | null;
+  setHoveredCountry: (countryCode: string | null) => void;
 
   // Analysis State
   currentAnalysis: EventAnalysis | null;
@@ -66,7 +71,11 @@ export const useStore = create<DashboardState>((set) => ({
   
   selectedEventId: null,
   selectedEvent: null,
+  scope: null,
+  hoveredCountry: null,
+  setHoveredCountry: (hoveredCountry) => set({ hoveredCountry }),
   setSelectedEvent: (event) => set({ 
+    ...(event ? {} : { scope: null }),
     selectedEvent: event, 
     selectedEventId: event?.global_event_id || null,
     currentAnalysis: null,
@@ -75,6 +84,7 @@ export const useStore = create<DashboardState>((set) => ({
   selectedCountry: null,
   setSelectedCountry: (countryCode) => set({ 
     selectedCountry: countryCode,
+    scope: countryCode,
     selectedEvent: null,
     selectedEventId: null,
     currentAnalysis: null

@@ -5,17 +5,19 @@ export const PanelSection = ({
   title,
   note,
   info,
+  className = '',
   children,
 }: {
   title: string;
   note?: ReactNode;
   info?: ReactNode;
+  className?: string;
   children: ReactNode;
 }) => (
-  <section className="border-b border-line px-6 py-6 last:border-b-0">
+  <section className={`border-b border-line px-5 py-5 last:border-b-0 ${className}`}>
     <div className="mb-3 flex flex-wrap items-baseline gap-x-2">
       <span className="flex items-center gap-0.5">
-        <h3 className="text-base font-semibold tracking-[-0.005em] text-ink">{title}</h3>
+        <h3 className="text-sm font-semibold tracking-[-0.005em] text-ink">{title}</h3>
         {info}
       </span>
       {note && <span className="text-xs text-ink-3">{note}</span>}

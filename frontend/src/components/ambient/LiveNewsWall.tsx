@@ -2,7 +2,7 @@ import { useMemo, useState } from 'react';
 import { ExternalLink, Play } from 'lucide-react';
 import { useQuery } from '@tanstack/react-query';
 
-import { useStore } from '../../store/useStore';
+import { useScopedGeo } from '../../hooks/useScopedGeo';
 import { apiService } from '../../services/api';
 import { formatName } from '../../lib/format';
 import type { LiveStreamChannel } from '../../types';
@@ -20,7 +20,7 @@ const channelUrl = (channel: LiveStreamChannel) => `https://www.youtube.com/chan
  * played, so the dashboard stays still while it is being read.
  */
 export const LiveNewsWall = ({ className }: { className?: string }) => {
-  const { geoFilter } = useStore();
+  const geoFilter = useScopedGeo();
   const [selectedId, setSelectedId] = useState<string | null>(null);
   const [playing, setPlaying] = useState(false);
   const [refreshing, setRefreshing] = useState(false);

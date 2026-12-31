@@ -1,11 +1,12 @@
 import { useQuery } from '@tanstack/react-query';
 
+import { useScopedGeo } from '../../hooks/useScopedGeo';
 import { useStore } from '../../store/useStore';
 import { apiService } from '../../services/api';
 import { BarList } from '../ui/BarList';
 import { Panel, PanelMessage, SkeletonRows } from '../ui/Panel';
 
-const LIMIT = 10;
+const LIMIT = 9;
 
 export const TopSourcesPanel = ({
   themeCategory,
@@ -14,7 +15,8 @@ export const TopSourcesPanel = ({
   themeCategory: string | null;
   className?: string;
 }) => {
-  const { dateRange, dateWindowReady, eventRootCodes, geoFilter } = useStore();
+  const { dateRange, dateWindowReady, eventRootCodes } = useStore();
+  const geoFilter = useScopedGeo();
 
   const { data, isError } = useQuery({
     queryKey: ['top-sources', dateRange, eventRootCodes, geoFilter, themeCategory],
@@ -24,7 +26,7 @@ export const TopSourcesPanel = ({
   });
 
   return (
-    <Panel title="Top sources" note="events reported" className={className}>
+    <Panel title="Top sources" note="events" className={className}>
       {isError ? (
         <PanelMessage title="Sources didn’t load" detail="They will retry on the next refresh." />
       ) : !data ? (

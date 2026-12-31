@@ -12,6 +12,7 @@
   "dependencies": {
     "@fontsource-variable/inter": "^6.0.2",
     "@fontsource-variable/jetbrains-mono": "^6.0.2",
+    "@fontsource-variable/source-serif-4": "^6.0.3",
     "@tanstack/react-query": "^5.90.21",
     "autoprefixer": "^10.4.24",
     "deck.gl": "^9.2.9",

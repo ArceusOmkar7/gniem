@@ -109,7 +109,7 @@ export const SearchableDropdown = ({
         aria-expanded={open}
         aria-controls={open ? listId : undefined}
         title={disabled ? disabledReason : undefined}
-        className={`control ${isFiltering ? 'border-accent/50 bg-accent-soft' : ''}`}
+        className={`on-brand control ${isFiltering ? 'border-accent bg-raised' : ''}`}
       >
         <span className="font-normal text-ink-3">{title}</span>
         <span className="max-w-44 truncate text-ink">{selected?.label ?? placeholder}</span>

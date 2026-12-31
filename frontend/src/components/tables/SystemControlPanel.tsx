@@ -144,7 +144,11 @@ export const SystemControlPanel = () => {
         </dl>
       </Section>
 
-      <Section title="Server settings" aside={<span className="text-xs text-ink-3">Read only</span>}>
+      <details className="group border-b border-line px-5 py-5">
+        <summary className="flex min-h-8 list-none items-center justify-between text-sm font-semibold text-ink">
+          Server limits
+          <ChevronDown size={16} className="text-ink-3 transition-transform duration-150 group-open:rotate-180" />
+        </summary>
         {settingsQuery.isError ? (
           <p className="text-ui text-ink-2">The server didn’t return its settings.</p>
         ) : (
@@ -166,7 +170,7 @@ export const SystemControlPanel = () => {
             </Row>
           </dl>
         )}
-      </Section>
+      </details>
 
       <Section title="Current query">
         <dl>

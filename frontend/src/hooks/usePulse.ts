@@ -2,11 +2,14 @@ import { useQuery } from '@tanstack/react-query';
 
 import { apiService } from '../services/api';
 import { useStore } from '../store/useStore';
+import { useScopedGeo } from './useScopedGeo';
 import { daysInRange, shiftDate } from '../lib/format';
 
-/** Headline aggregates for the current filters. Shared cache across panels. */
-export function usePulse(themeCategory: string | null) {
-  const { dateRange, dateWindowReady, eventRootCodes, geoFilter } = useStore();
+/** Headline aggregates for the current filters, or for the open country when `scoped`. */
+export function usePulse(themeCategory: string | null, scoped = false) {
+  const { dateRange, dateWindowReady, eventRootCodes, geoFilter: filter } = useStore();
+  const scope = useScopedGeo();
+  const geoFilter = scoped ? scope : filter;
   return useQuery({
     queryKey: ['global-pulse', dateRange[0], dateRange[1], eventRootCodes, geoFilter, themeCategory],
     queryFn: () => apiService.getGlobalPulse(dateRange[0], dateRange[1], eventRootCodes, geoFilter, themeCategory),
@@ -42,12 +45,5 @@ export function usePreviousPulse(themeCategory: string | null) {
     staleTime: 1000 * 60 * 30,
     retry: 1,
   });
-  const trend = useQuery({
-    queryKey: ['daily-trend', [start, end], eventRootCodes, geoFilter, themeCategory],
-    queryFn: () => apiService.getDailyTrend(start, end, eventRootCodes, geoFilter, themeCategory),
-    enabled: dateWindowReady && isLocal,
-    staleTime: 1000 * 60 * 30,
-    retry: 1,
-  });
-  return { previous: isLocal ? query.data : undefined, previousTrend: isLocal ? trend.data?.data ?? [] : [], days };
+  return { previous: isLocal ? query.data : undefined, days };
 }

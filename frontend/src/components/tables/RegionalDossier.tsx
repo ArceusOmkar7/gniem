@@ -203,7 +203,7 @@ export const RegionalDossier = ({ countryCode }: { countryCode: string }) => {
         )}
       </PanelSection>
 
-      <PanelSection title="Events per day">
+      <PanelSection title="Events per day" className="lg:hidden">
         {countsQuery.isLoading ? (
           <div className="skeleton h-40" />
         ) : counts.length === 0 ? (

@@ -2,6 +2,7 @@ import { useMemo, useState } from 'react';
 import { useQueries, useQuery } from '@tanstack/react-query';
 import { Building2, MapPin } from 'lucide-react';
 
+import { useScopedGeo } from '../../hooks/useScopedGeo';
 import { useStore } from '../../store/useStore';
 import { apiService } from '../../services/api';
 import { formatName } from '../../lib/format';
@@ -15,7 +16,7 @@ type WikiSummary = {
   content_urls?: { desktop?: { page?: string } };
 } | null;
 
-const LIMIT = 10;
+const LIMIT = 9;
 const TABS: { value: Tab; label: string }[] = [
   { value: 'people', label: 'People' },
   { value: 'organizations', label: 'Orgs' },
@@ -56,7 +57,8 @@ export const TopEntitiesPanel = ({
   themeCategory: string | null;
   className?: string;
 }) => {
-  const { dateRange, dateWindowReady, eventRootCodes, geoFilter } = useStore();
+  const { dateRange, dateWindowReady, eventRootCodes } = useStore();
+  const geoFilter = useScopedGeo();
   const [tab, setTab] = useState<Tab>('people');
 
   const { data, isError } = useQuery({
@@ -99,7 +101,7 @@ export const TopEntitiesPanel = ({
 
   return (
     <Panel
-      title="Most mentioned"
+      title="Mentions"
       className={className}
       actions={<Segmented label="Entity type" value={tab} options={TABS} onChange={setTab} />}
     >

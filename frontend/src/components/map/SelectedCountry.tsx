@@ -5,13 +5,15 @@ import { useCountries } from '../../hooks/useCountries';
 import { mapPalette } from '../../lib/mapStyle';
 
 /**
- * Outlines the country whose dossier is open. Boundaries come from Mapbox's own
+ * Outlines the country whose dossier is open and tints the one under the pointer. Boundaries come from Mapbox's own
  * tileset, matched by English name because GDELT codes are FIPS, not ISO.
  */
 export const SelectedCountry = () => {
-  const { selectedCountry, isDarkTheme } = useStore();
+  const { selectedCountry, hoveredCountry, isDarkTheme } = useStore();
   const { nameOf } = useCountries();
-  const name = selectedCountry ? nameOf(selectedCountry).replace(/\s*\([A-Z0-9]{2,3}\)$/, '') : '';
+  const plainName = (code: string | null) => (code ? nameOf(code).replace(/\s*\([A-Z0-9]{2,3}\)$/, '') : '');
+  const name = plainName(selectedCountry);
+  const lit = [name, plainName(hoveredCountry)];
   const { ink } = mapPalette(isDarkTheme);
 
   return (
@@ -21,8 +23,8 @@ export const SelectedCountry = () => {
         type="fill"
         source-layer="country_boundaries"
         beforeId="road-label-simple"
-        filter={['==', ['get', 'name_en'], name]}
-        paint={{ 'fill-color': ink, 'fill-opacity': 0.07 }}
+        filter={['in', ['get', 'name_en'], ['literal', lit]]}
+        paint={{ 'fill-color': ink, 'fill-opacity': 0.12 }}
       />
       <Layer
         id="selected-country-line"

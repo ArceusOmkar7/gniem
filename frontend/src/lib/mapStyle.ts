@@ -155,7 +155,11 @@ export const overviewView = (width: number) => ({
   zoom: Math.log2(width / 512) + (width < 480 ? 0.24 : 0.02),
 });
 
-export const worldView = (width: number) => ({ center: WORLD_CENTER, zoom: Math.log2(width / 512) });
+export const worldView = (width: number) => ({
+  // A phone is too narrow for every longitude; lean west so the Americas stay in.
+  center: width < 480 ? ([2, 24] as [number, number]) : WORLD_CENTER,
+  zoom: Math.log2(width / 512),
+});
 
 /** Past this zoom, country bubbles give way to the areas inside each country. */
 export const COUNTRY_MAX_ZOOM = 4.2;
@@ -281,6 +285,8 @@ export function tuneBasemap(map: MapboxMap, isDark: boolean): boolean {
     'high-color': space,
     'space-color': space,
     'horizon-blend': 0.015,
+    // Pushed out so the globe's edge never dims a marker's colour.
+    range: [18, 20],
     'star-intensity': 0,
   });
   return true;

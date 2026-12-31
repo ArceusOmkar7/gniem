@@ -9,7 +9,7 @@ const Swatch = ({ color, diameter }: { color: string; diameter: number }) => (
 );
 
 const Sizes = ({ sizes, radius, color }: { sizes: number[]; radius: (n: number) => number; color: string }) => (
-  <div className="mt-3 flex items-end justify-between px-1">
+  <div className="mt-3 flex items-end justify-between px-1 max-sm:hidden">
     {sizes.map((size) => (
       <span key={size} className="flex flex-col items-center gap-1.5 text-xs text-ink-3 tabular-nums">
         <Swatch color={color} diameter={radius(size) * 2} />
@@ -27,7 +27,7 @@ const Key = ({ mark, children }: { mark: ReactNode; children: ReactNode }) => (
 );
 
 const Keys = ({ children }: { children: ReactNode }) => (
-  <ul className="mt-3 flex flex-col gap-2 border-t border-line pt-3">{children}</ul>
+  <ul className="mt-3 flex flex-col gap-2 border-t border-line pt-3 max-sm:mt-2 max-sm:gap-1.5 max-sm:pt-2">{children}</ul>
 );
 
 /** Always describes what is on screen: countries, areas, single events or density. */
@@ -85,6 +85,6 @@ export const MapLegend = ({ zoom, isAggregated }: { zoom: number; isAggregated: 
   );
 
   return (
-    <div className="absolute bottom-5 left-5 z-10 w-56 rounded-panel border border-line bg-panel px-4 py-3.5">{content}</div>
+    <div className="absolute bottom-5 left-5 z-10 w-56 rounded-panel border border-line bg-panel px-4 py-3.5 max-sm:w-auto max-sm:px-3 max-sm:py-2.5">{content}</div>
   );
 };

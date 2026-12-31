@@ -8,6 +8,7 @@
  */
 @theme {
   --font-sans: "Inter Variable", system-ui, sans-serif;
+  --font-serif: "Source Serif 4 Variable", Georgia, serif;
   --font-mono: "JetBrains Mono Variable", ui-monospace, monospace;
 
   --text-xs: 0.78125rem;
@@ -39,6 +40,9 @@
 
   /* Brand and interaction */
   --color-brand: #17695d;
+  --color-brand-bar: #113f39;
+  /* The summary strip: the one tinted surface on the page. */
+  --color-lead: #1b302b;
   --color-accent: #6fcdb7;
   --color-accent-ink: #0b2420;
   --color-accent-soft: #21392f;
@@ -96,6 +100,8 @@
   --color-ink-3: #726454;
 
   --color-brand: #125a50;
+  --color-brand-bar: #125048;
+  --color-lead: #e3f0ea;
   --color-accent: #0f6e61;
   --color-accent-ink: #ffffff;
   --color-accent-soft: #d5ebe3;
@@ -136,9 +142,9 @@
   }
 }
 
-/* The top bar carries the brand in both themes, so it brings its own light-on-teal
-   tokens and everything inside it keeps working unchanged. */
-.brand-bar {
+/* The top bar carries the brand in both themes. Its controls take light-on-teal
+   tokens; the menus they open do not, so they match the page below. */
+.on-brand {
   --color-panel: #125048;
   --color-line: #1f6a60;
   --color-edge: #4c8f85;
@@ -153,7 +159,7 @@
   --color-good: #a9ecab;
   --color-conflict: #ffb9ab;
 }
-[data-theme="dark"] .brand-bar {
+[data-theme="dark"] .on-brand {
   --color-panel: #113f39;
   --color-line: #1b564e;
   --color-edge: #3d7a71;
