@@ -2,7 +2,7 @@ import type { ReactNode } from 'react';
 import { useQuery } from '@tanstack/react-query';
 import { Flame, MapPin, Radio, Swords } from 'lucide-react';
 
-import { useDailyTrend } from '../../hooks/useDailyTrend';
+import { useCountryTrend, useDailyTrend } from '../../hooks/useDailyTrend';
 import { usePreviousPulse, usePulse } from '../../hooks/usePulse';
 import { apiService } from '../../services/api';
 import { useStore } from '../../store/useStore';
@@ -16,7 +16,6 @@ const Kpi = ({
   note,
   loading,
   trend,
-  tint,
   icon,
 }: {
   label: string;
@@ -24,10 +23,9 @@ const Kpi = ({
   note?: ReactNode;
   loading: boolean;
   trend?: ReactNode;
-  tint: string;
   icon: ReactNode;
 }) => (
-  <div className={`flex min-w-0 items-end justify-between gap-3 px-5 py-4 ${tint}`}>
+  <div className="flex min-w-0 items-end justify-between gap-3 bg-panel px-5 py-4">
    <div className="min-w-0">
     <dt className="flex items-center gap-1.5 text-ui font-medium text-ink-2">
       {icon}
@@ -73,6 +71,9 @@ export const KpiStrip = ({ themeCategory }: { themeCategory: string | null }) =>
     staleTime: 120_000,
   });
   const hostileTone = hostileQuery.data?.avg_tone;
+  const active = pulse?.most_active_country;
+  const activeTrend = useCountryTrend(active);
+  const hostileTrend = useCountryTrend(hostile);
   const missing = '–';
   const span = days === 1 ? 'the day before' : days === 7 ? 'prior week' : `prior ${days} days`;
   const eventChange =
@@ -86,7 +87,6 @@ export const KpiStrip = ({ themeCategory }: { themeCategory: string | null }) =>
     <dl className="grid grid-cols-2 gap-px overflow-hidden rounded-panel border border-line bg-line @4xl:grid-cols-4">
       <Kpi
         label="Events"
-        tint="bg-tile-accent"
         icon={<Radio size={14} className="text-accent" />}
         loading={loading}
         trend={<Sparkline before={previousTrend.map((d) => d.total)} values={points.map((d) => d.total)} color="var(--color-accent)" />}
@@ -97,7 +97,6 @@ export const KpiStrip = ({ themeCategory }: { themeCategory: string | null }) =>
       />
       <Kpi
         label="Conflict share"
-        tint="bg-tile-conflict"
         icon={<Swords size={14} className="text-conflict" />}
         loading={loading}
         trend={<Sparkline before={previousTrend.map(share)} values={points.map(share)} color="var(--color-conflict)" />}
@@ -108,7 +107,7 @@ export const KpiStrip = ({ themeCategory }: { themeCategory: string | null }) =>
       />
       <Kpi
         label="Most active"
-        tint="bg-tile-place"
+        trend={<Sparkline before={[]} values={activeTrend.map((d) => d.total)} color="var(--color-caution)" />}
         icon={<MapPin size={14} className="text-caution" />}
         loading={loading}
         value={
@@ -122,7 +121,7 @@ export const KpiStrip = ({ themeCategory }: { themeCategory: string | null }) =>
       />
       <Kpi
         label="Most hostile"
-        tint="bg-tile-violet"
+        trend={<Sparkline before={[]} values={hostileTrend.map((d) => d.total)} color="var(--color-violet)" />}
         icon={<Flame size={14} className="text-violet" />}
         loading={loading}
         value={

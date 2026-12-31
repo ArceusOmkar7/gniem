@@ -85,7 +85,7 @@ export const TrendingNewsFeed = ({ category, title, themeCategory }: TrendingNew
     events.length === 0
       ? undefined
       : total && total > events.length
-        ? `${visible.length} of ${total.toLocaleString()}${sort.key === 'sql_date' && sort.descending ? ', newest first' : ''}`
+        ? `${visible.length} of ${total.toLocaleString()}${sort.key === 'sql_date' && sort.descending ? ', newest and most covered first' : ''}`
         : `${events.length} in this range`;
   const heading = (key: SortKey, label: string, className = 'justify-end') => {
     const active = sort.key === key;

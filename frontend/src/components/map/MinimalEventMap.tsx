@@ -46,7 +46,7 @@ export const MinimalEventMap = ({ themeCategory, onExpand, className }: MinimalE
     (duration: number) => {
       if (movedView.current) return;
       if (focused && center) mapRef.current?.easeTo({ center, zoom: FOCUS_ZOOM, duration });
-      else mapRef.current?.easeTo({ ...worldView(mapRef.current.getContainer().clientWidth), duration });
+      else mapRef.current?.easeTo({ ...worldView(mapRef.current.getContainer().clientWidth, true), duration });
     },
     [focused, center]
   );
@@ -82,9 +82,9 @@ export const MinimalEventMap = ({ themeCategory, onExpand, className }: MinimalE
   };
 
   const keys = [
-    { label: 'Critical', color: palette.conflict, fill: 85 },
-    { label: 'Elevated', color: palette.elevated, fill: 85 },
-    { label: 'Lower', color: palette.volume, fill: 60 },
+    { label: 'Critical', color: palette.conflict },
+    { label: 'Elevated', color: palette.elevated },
+    { label: 'Lower', color: palette.quiet },
   ];
 
   return (
@@ -143,7 +143,7 @@ export const MinimalEventMap = ({ themeCategory, onExpand, className }: MinimalE
             mapStyle={palette.style}
             style={{ position: 'absolute', inset: 0, background: palette.water }}
           >
-            <NavigationControl position="top-right" showCompass={false} />
+            {!focused && <NavigationControl position="top-right" showCompass={false} />}
             <AttributionControl compact />
             <SelectedCountry />
             <CountryBubbles data={bubbles} zoom={zoom} />
@@ -155,10 +155,7 @@ export const MinimalEventMap = ({ themeCategory, onExpand, className }: MinimalE
         <ul className="flex flex-wrap items-center gap-x-5 gap-y-1 border-t border-line px-5 py-2.5 text-xs text-ink-2">
           {keys.map((key) => (
             <li key={key.label} className="flex items-center gap-2">
-              <span
-                className="size-2.5 rounded-full border"
-                style={{ borderColor: key.color, background: `color-mix(in srgb, ${key.color} ${key.fill}%, transparent)` }}
-              />
+              <span className="size-2.5 rounded-full" style={{ background: key.color }} />
               {key.label}
               <span className="-ml-1 max-sm:hidden">threat</span>
             </li>
@@ -171,8 +168,8 @@ export const MinimalEventMap = ({ themeCategory, onExpand, className }: MinimalE
             {[100, 1000].map((size) => (
               <span key={size} className="flex items-center gap-1.5">
                 <span
-                  className="rounded-full border border-ink-3"
-                  style={{ width: countryRadius(size, zoom) * 2, height: countryRadius(size, zoom) * 2 }}
+                  className="rounded-full"
+                  style={{ background: palette.quiet, width: countryRadius(size, zoom) * 2, height: countryRadius(size, zoom) * 2 }}
                 />
                 {size.toLocaleString()}
               </span>

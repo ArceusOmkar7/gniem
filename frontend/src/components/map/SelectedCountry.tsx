@@ -12,7 +12,7 @@ export const SelectedCountry = () => {
   const { selectedCountry, isDarkTheme } = useStore();
   const { nameOf } = useCountries();
   const name = selectedCountry ? nameOf(selectedCountry).replace(/\s*\([A-Z0-9]{2,3}\)$/, '') : '';
-  const { volume } = mapPalette(isDarkTheme);
+  const { ink } = mapPalette(isDarkTheme);
 
   return (
     <Source id="country-boundaries" type="vector" url="mapbox://mapbox.country-boundaries-v1">
@@ -22,7 +22,7 @@ export const SelectedCountry = () => {
         source-layer="country_boundaries"
         beforeId="road-label-simple"
         filter={['==', ['get', 'name_en'], name]}
-        paint={{ 'fill-color': volume, 'fill-opacity': 0.08 }}
+        paint={{ 'fill-color': ink, 'fill-opacity': 0.07 }}
       />
       <Layer
         id="selected-country-line"
@@ -30,7 +30,7 @@ export const SelectedCountry = () => {
         source-layer="country_boundaries"
         beforeId="road-label-simple"
         filter={['==', ['get', 'name_en'], name]}
-        paint={{ 'line-color': volume, 'line-width': 1.75 }}
+        paint={{ 'line-color': ink, 'line-width': 1.75 }}
       />
     </Source>
   );

@@ -1,5 +1,5 @@
 /** Countries ranked by threat score. Selecting a row opens that country's dossier. */
-import { useState } from 'react';
+import { Fragment, useState } from 'react';
 import type { ReactNode } from 'react';
 import { ArrowDown, ArrowUp } from 'lucide-react';
 
@@ -22,7 +22,7 @@ const Change = ({ value }: { value: number | undefined }) => {
   if (value == null) {
     return (
       <span className="text-ink-3" title="No comparison: only the 20 busiest countries are compared week to week">
-        –
+        n/a
       </span>
     );
   }
@@ -44,17 +44,20 @@ const ThreatRow = ({
   change,
   unusual,
   selected,
+  compact,
   onClick,
 }: {
   entry: ThreatCountryEntry;
   change?: number;
   unusual: boolean;
   selected: boolean;
+  /** Under a severity heading the level need not be repeated per row. */
+  compact: boolean;
   onClick: () => void;
 }) => {
   const severity = threatSeverity(entry.score);
   return (
-    <li className="flex min-h-17 flex-1">
+    <li className={`flex flex-1 ${compact ? 'min-h-13' : 'min-h-17'}`}>
       <button
         type="button"
         onClick={onClick}
@@ -66,11 +69,11 @@ const ThreatRow = ({
             <CountryName display={entry.country_display} code={entry.country_code} />
           </span>
           {unusual && <UnusualTag />}
-          <span className="ml-auto grid shrink-0 grid-cols-[1.5rem_5rem_1.75rem] items-baseline text-right text-xs tabular-nums">
+          <span className={`ml-auto grid shrink-0 items-baseline ${
+              compact ? 'grid-cols-[1.75rem_2rem]' : 'grid-cols-[1.5rem_4rem_1.75rem]'
+            } text-right text-xs tabular-nums`}>
             <Change value={change} />
-            <span>
-              <span className={`rounded-[5px] px-1.5 py-0.5 font-medium ${severity.text} ${severity.pill}`}>{severity.label}</span>
-            </span>
+            {!compact && <span className={`font-medium ${severity.text}`}>{severity.label}</span>}
             <span className="text-sm font-semibold text-ink">{entry.score}</span>
           </span>
         </span>
@@ -80,7 +83,7 @@ const ThreatRow = ({
             style={{ width: `${Math.min(100, Math.max(0, entry.score))}%` }}
           />
         </span>
-        <span className="mt-1.5 grid w-full grid-cols-[5.75rem_6.5rem_1fr] text-xs whitespace-nowrap text-ink-3 tabular-nums">
+        {!compact && <span className="mt-1.5 grid w-full grid-cols-[5.75rem_6.5rem_1fr] text-xs whitespace-nowrap text-ink-3 tabular-nums">
           <span>
             <b className="font-medium text-ink-2">{formatPercent(entry.conflict_ratio, 0)}</b> conflict
           </span>
@@ -93,7 +96,7 @@ const ThreatRow = ({
           <span className="text-right">
             <b className="font-medium text-ink-2">{entry.total_events.toLocaleString()}</b> events
           </span>
-        </span>
+        </span>}
       </button>
     </li>
   );
@@ -113,8 +116,7 @@ export const TopThreatCard = ({
   const { threats, isError } = useThreats();
   const deltas = useDeltas();
   const { codes: unusualCodes } = useUnusualActivity();
-  const [showAll, setExpanded] = useState(false);
-  const expanded = fullHeight || showAll;
+  const [expanded, setExpanded] = useState(false);
 
   const openDossier = (code: string) => {
     setSelectedEvent(null); // must precede setSelectedCountry
@@ -138,16 +140,25 @@ export const TopThreatCard = ({
       ) : (
         <>
           <ol className="@container flex min-h-0 flex-1 flex-col overflow-y-auto px-2 pb-1">
-            {(expanded ? threats : threats.slice(0, PREVIEW)).map((entry) => (
-              <ThreatRow
-                key={entry.country_code}
-                entry={entry}
-                change={deltas?.[entry.country_code]?.score_delta}
-                unusual={unusualCodes.has(entry.country_code)}
-                selected={selectedCountry === entry.country_code}
-                onClick={() => openDossier(entry.country_code)}
-              />
-            ))}
+            {(fullHeight || expanded ? threats : threats.slice(0, PREVIEW)).map((entry, index, list) => {
+              const level = threatSeverity(entry.score);
+              const startsGroup = fullHeight && (index === 0 || threatSeverity(list[index - 1].score) !== level);
+              return (
+                <Fragment key={entry.country_code}>
+                  {startsGroup && (
+                    <li className={`px-3 pt-3 pb-1 text-xs font-semibold ${level.text}`}>{level.label}</li>
+                  )}
+                  <ThreatRow
+                    entry={entry}
+                    change={deltas?.[entry.country_code]?.score_delta}
+                    unusual={unusualCodes.has(entry.country_code)}
+                    selected={selectedCountry === entry.country_code}
+                    compact={fullHeight}
+                    onClick={() => openDossier(entry.country_code)}
+                  />
+                </Fragment>
+              );
+            })}
           </ol>
           {!fullHeight && threats.length > PREVIEW && (
             <ShowMore open={expanded} onClick={() => setExpanded((value) => !value)}>

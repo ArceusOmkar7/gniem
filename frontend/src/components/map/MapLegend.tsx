@@ -4,16 +4,8 @@ import { COUNTRY_MAX_ZOOM, countryRadius, mapPalette, rampGradient, volumeRadius
 import { useStore } from '../../store/useStore';
 import { UnusualMark } from '../ui/UnusualTag';
 
-const Swatch = ({ color, diameter, solid = false }: { color: string; diameter: number; solid?: boolean }) => (
-  <span
-    className="block shrink-0 rounded-full border"
-    style={{
-      width: diameter,
-      height: diameter,
-      borderColor: color,
-      background: `color-mix(in srgb, ${color} ${solid ? 85 : 50}%, transparent)`,
-    }}
-  />
+const Swatch = ({ color, diameter }: { color: string; diameter: number }) => (
+  <span className="block shrink-0 rounded-full" style={{ width: diameter, height: diameter, background: color }} />
 );
 
 const Sizes = ({ sizes, radius, color }: { sizes: number[]; radius: (n: number) => number; color: string }) => (
@@ -72,12 +64,12 @@ export const MapLegend = ({ zoom, isAggregated }: { zoom: number; isAggregated: 
   ) : zoom < COUNTRY_MAX_ZOOM ? (
     <>
       <h2 className="text-ui font-medium text-ink">Events per country</h2>
-      <Sizes sizes={[100, 500, 2000]} radius={(size) => countryRadius(size, zoom)} color={palette.neutral} />
+      <Sizes sizes={[100, 1000, 2500]} radius={(size) => countryRadius(size, zoom)} color={palette.quiet} />
       <Keys>
-        <Key mark={<Swatch color={palette.conflict} diameter={11} solid />}>Critical threat</Key>
-        <Key mark={<Swatch color={palette.elevated} diameter={11} solid />}>Elevated threat</Key>
-        <Key mark={<Swatch color={palette.volume} diameter={11} />}>Low or moderate</Key>
-        <Key mark={<UnusualMark className="size-4" />}>Unusual activity</Key>
+        <Key mark={<Swatch color={palette.conflict} diameter={11} />}>Critical threat</Key>
+        <Key mark={<Swatch color={palette.elevated} diameter={11} />}>Elevated threat</Key>
+        <Key mark={<Swatch color={palette.quiet} diameter={11} />}>Lower threat</Key>
+        <Key mark={<UnusualMark className="size-4" />}>Unusual</Key>
       </Keys>
     </>
   ) : (

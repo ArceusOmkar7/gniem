@@ -43,11 +43,7 @@
   --color-accent-ink: #0b2420;
   --color-accent-soft: #1f4139;
 
-  /* Headline tiles, and fills that need more life than text of the same hue */
-  --color-tile-accent: #203a33;
-  --color-tile-conflict: #402722;
-  --color-tile-violet: #3a2934;
-  --color-tile-place: #3a3121;
+  /* Fills that need more life than text of the same hue */
   --color-conflict-fill: #e96f5f;
   --color-elevated-fill: #e89b4c;
 
@@ -103,10 +99,6 @@
   --color-accent-ink: #ffffff;
   --color-accent-soft: #d5ebe3;
 
-  --color-tile-accent: #d9ede5;
-  --color-tile-conflict: #fbe0d8;
-  --color-tile-violet: #f3dfea;
-  --color-tile-place: #f8eac6;
   --color-conflict-fill: #d8523f;
   --color-elevated-fill: #e5933a;
 

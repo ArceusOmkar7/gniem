@@ -9,9 +9,11 @@ type MapPalette = {
   land: string;
   water: string;
   space: string;
-  /** Event density, low to high. Cool to bright, so red stays reserved for conflict. */
+  /** Event density, low to high: a hue found nowhere else on the map. */
   ramp: [string, string, string, string, string];
   volume: string;
+  /** Countries below an elevated threat score. */
+  quiet: string;
   conflict: string;
   elevated: string;
   coop: string;
@@ -26,8 +28,9 @@ const DARK: MapPalette = {
   land: '#463c32',
   water: '#1b302d',
   space: '#1a1613',
-  ramp: ['#2f7d70', '#4fb39d', '#a3d18f', '#ecdc8a', '#fff3cf'],
+  ramp: ['#9a66c4', '#c37fce', '#e79fc6', '#f7c6c8', '#fff1e6'],
   volume: '#6fcdb7',
+  quiet: '#b9a78f',
   conflict: '#f0705f',
   elevated: '#f0a24f',
   coop: '#8dc77a',
@@ -42,8 +45,9 @@ const LIGHT: MapPalette = {
   land: '#fdf9f1',
   water: '#bddcd4',
   space: '#f5eee2',
-  ramp: ['#8ccdbd', '#3fa38f', '#13796b', '#0d534b', '#0a3431'],
+  ramp: ['#c98fd0', '#aa5fb4', '#87409a', '#61277a', '#3a1250'],
   volume: '#0f7a6b',
+  quiet: '#a08d74',
   conflict: '#d6493a',
   elevated: '#ea9436',
   coop: '#3f7a34',
@@ -74,10 +78,10 @@ const WEIGHT: ExpressionSpecification = [
 
 export function heatmapPaint(isDark: boolean): NonNullable<HeatmapLayerSpecification['paint']> {
   const { ramp } = mapPalette(isDark);
-  const alphas = [0.4, 0.65, 0.8, 0.9, 0.95];
+  const alphas = [0.6, 0.75, 0.85, 0.92, 0.95];
   return {
     'heatmap-weight': WEIGHT,
-    'heatmap-intensity': ['interpolate', ['linear'], ['zoom'], 0, 0.2, 1, 0.28, 2, 0.45, 4, 0.8, 9, 1.4],
+    'heatmap-intensity': ['interpolate', ['linear'], ['zoom'], 0, 0.25, 1, 0.36, 2, 0.55, 4, 0.9, 9, 1.4],
     'heatmap-radius': ['interpolate', ['linear'], ['zoom'], 0, 8, 1, 13, 3, 22, 6, 28, 9, 34],
     'heatmap-color': [
       'interpolate', ['linear'], ['heatmap-density'],
@@ -145,7 +149,11 @@ export function popularPaint(isDark: boolean): NonNullable<CircleLayerSpecificat
 const WORLD_CENTER: [number, number] = [12, 24];
 
 /** Camera that shows every longitude once in a flat map of the given width. */
-export const worldView = (width: number) => ({ center: WORLD_CENTER, zoom: Math.log2(width / 512) });
+export const worldView = (width: number, small = false) =>
+  small && width < 480
+    ? // On a phone, trade the empty Pacific for room where the countries are.
+      { center: [22, 27] as [number, number], zoom: Math.log2(width / 512) + 0.35 }
+    : { center: WORLD_CENTER, zoom: Math.log2(width / 512) };
 
 /** Past this zoom, country bubbles give way to the areas inside each country. */
 export const COUNTRY_MAX_ZOOM = 4.2;
@@ -163,71 +171,59 @@ const scaleAt = (zoom: number) => {
 };
 
 /** Radius from a country total: square root, so area tracks the count. */
-const countrySize = (low: number, high: number, divide = 1, extra = 0): ExpressionSpecification =>
+const countrySize = (low: number, high: number, extra = 0): ExpressionSpecification =>
   [
     'interpolate', ['linear'], ['zoom'],
     ...ZOOM_SCALE.flatMap(([zoom, scale]) => [
       zoom,
       [
         'interpolate', ['linear'], ['sqrt', ['get', 'total']],
-        1, (low * scale + extra) / divide,
-        60, (high * scale + extra) / divide,
+        1, low * scale + extra,
+        60, high * scale + extra,
       ],
     ]),
   ] as ExpressionSpecification;
 
 const LOW_RADIUS = 3;
 const HIGH_RADIUS = 27;
-const LABEL_SIZE = 12;
+/** Clearance between a bubble and its unusual-activity ring. */
+export const UNUSUAL_RING = 4;
 
 /** Size in px for a country total; the legends draw from the same scale. */
 export const countryRadius = (total: number, zoom: number) =>
   (LOW_RADIUS + ((Math.min(Math.sqrt(total), 60) - 1) / 59) * (HIGH_RADIUS - LOW_RADIUS)) * scaleAt(zoom);
 
 export function bubblePaint(isDark: boolean): NonNullable<CircleLayerSpecification['paint']> {
-  const { volume, elevated, conflict } = mapPalette(isDark);
+  const { quiet, elevated, conflict, water } = mapPalette(isDark);
   const score: ExpressionSpecification = ['coalesce', ['get', 'score'], 0];
-  const color: ExpressionSpecification = ['case', ['>', score, 70], conflict, ['>', score, 50], elevated, volume];
+  const color: ExpressionSpecification = ['case', ['>', score, 70], conflict, ['>', score, 50], elevated, quiet];
   return {
     'circle-color': color,
     'circle-radius': countrySize(LOW_RADIUS, HIGH_RADIUS),
-    'circle-opacity': ['case', ['>', score, 50], 0.85, 0.5],
-    'circle-stroke-width': 1.5,
-    'circle-stroke-color': color,
+    'circle-stroke-width': 1,
+    'circle-stroke-color': water,
   };
 }
 
 export function unusualRingPaint(isDark: boolean): NonNullable<CircleLayerSpecification['paint']> {
   return {
     'circle-color': 'transparent',
-    'circle-radius': countrySize(LOW_RADIUS, HIGH_RADIUS, 1, 4),
+    'circle-radius': countrySize(LOW_RADIUS, HIGH_RADIUS, UNUSUAL_RING),
     'circle-stroke-width': 1.25,
     'circle-stroke-color': mapPalette(isDark).ink,
   };
 }
 
+/** Positions are already settled in layoutBubbles, so Mapbox just draws them. */
 export const bubbleLabelLayout: NonNullable<SymbolLayerSpecification['layout']> = {
   'text-field': ['get', 'name'],
   'text-font': ['DIN Pro Medium', 'Arial Unicode MS Regular'],
-  'text-size': LABEL_SIZE,
-  'text-variable-anchor': ['left', 'right', 'top', 'bottom', 'top-left', 'top-right', 'bottom-left', 'bottom-right'],
-  // In ems: the bubble radius plus a gap that clears the unusual ring, over the text size.
-  'text-radial-offset': countrySize(LOW_RADIUS, HIGH_RADIUS, LABEL_SIZE, 7),
-  'text-justify': 'auto',
-  'text-max-width': 8,
-  'text-padding': 1,
-  // High threat first, then volume: those labels win when space is short.
-  'symbol-sort-key': ['-', 0, ['+', ['get', 'total'], ['*', 200, ['coalesce', ['get', 'score'], 0]]]],
+  'text-size': 12,
+  'text-anchor': ['get', 'anchor'],
+  'text-max-width': 20,
+  'text-allow-overlap': true,
+  'text-ignore-placement': true,
 };
-
-/** Reserves each bubble's footprint in Mapbox's label placement. */
-export const bubbleObstacleLayout = (image: string, imageSize: number): NonNullable<SymbolLayerSpecification['layout']> => ({
-  'icon-image': image,
-  'icon-size': countrySize(LOW_RADIUS, HIGH_RADIUS, imageSize / 2),
-  'icon-padding': 0,
-  'icon-allow-overlap': true,
-  'icon-ignore-placement': false,
-});
 
 export const leaderPaint = (isDark: boolean): NonNullable<LineLayerSpecification['paint']> => ({
   'line-color': mapPalette(isDark).label,
@@ -241,7 +237,10 @@ export function bubbleLabelPaint(isDark: boolean): NonNullable<SymbolLayerSpecif
 
 /** Swaps Mapbox's country names out while our own labels are showing. */
 export function showBaseCountryLabels(map: MapboxMap, everyZoom: boolean) {
-  if (map.getLayer('country-label')) map.setLayerZoomRange('country-label', everyZoom ? 1 : COUNTRY_MAX_ZOOM, 10);
+  if (!map.getLayer('country-label')) return;
+  map.setLayerZoomRange('country-label', everyZoom ? 1 : COUNTRY_MAX_ZOOM, 10);
+  // Over the heatmap they are orientation, not content.
+  map.setPaintProperty('country-label', 'text-opacity', everyZoom ? 0.7 : 1);
 }
 
 /**
@@ -260,6 +259,9 @@ export function tuneBasemap(map: MapboxMap, isDark: boolean): boolean {
   }
   // City names only help once a country fills the view.
   for (const id of ['settlement-major-label', 'settlement-minor-label']) {
+    if (map.getLayer(id)) map.setLayerZoomRange(id, COUNTRY_MAX_ZOOM, 22);
+  }
+  for (const id of ['water-point-label', 'water-line-label']) {
     if (map.getLayer(id)) map.setLayerZoomRange(id, COUNTRY_MAX_ZOOM, 22);
   }
   for (const id of ['country-label', 'settlement-major-label']) {

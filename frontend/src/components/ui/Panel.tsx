@@ -17,7 +17,7 @@ export const Panel = ({ title, note, info, actions, hideNoteOnPhone, className =
     <header className="flex min-h-14 shrink-0 items-center justify-between gap-x-4 gap-y-2 px-5 py-2.5 @max-sm:flex-wrap">
       <div className="flex min-w-0 items-baseline gap-2">
         <span className="flex shrink-0 items-center gap-0.5">
-          <h2 className="text-[0.9375rem] font-semibold tracking-[-0.005em] text-ink">{title}</h2>
+          <h2 className="text-base font-semibold tracking-[-0.005em] text-ink">{title}</h2>
           {info}
         </span>
         {note != null && <span className={`truncate text-xs text-ink-3 ${hideNoteOnPhone ? 'max-sm:hidden' : ''}`}>{note}</span>}

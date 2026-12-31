@@ -1,5 +1,5 @@
-import { useEffect, useMemo } from 'react';
-import { Layer, Source, useMap } from 'react-map-gl/mapbox';
+import { useMemo } from 'react';
+import { Layer, Source } from 'react-map-gl/mapbox';
 import type { FeatureCollection, Point } from 'geojson';
 
 import type { CountryBubble } from '../../hooks/useCountryBubbles';
@@ -8,24 +8,20 @@ import {
   COUNTRY_MAX_ZOOM,
   bubbleLabelLayout,
   bubbleLabelPaint,
-  bubbleObstacleLayout,
   bubblePaint,
   leaderPaint,
   unusualRingPaint,
 } from '../../lib/mapStyle';
-import { spreadBubbles } from '../../lib/spreadBubbles';
+import { layoutBubbles } from '../../lib/layoutBubbles';
 
 export const COUNTRY_BUBBLE_LAYER = 'country-bubbles';
-const BLANK_IMAGE = 'bubble-obstacle';
-const BLANK_SIZE = 64;
+/** Below this zoom the whole world is phone-sized, and only high threat is named. */
+const COMPACT_ZOOM = 0.6;
+const COMPACT_MIN_SCORE = 62;
 
 /**
  * One bubble per country: size is events, colour is reserved for elevated and
  * critical threat, an outer ring means unusual activity.
- *
- * Bubbles push apart rather than overlap, and each also places an invisible icon
- * of its own size. Mapbox keeps labels clear of icons (but not of circles), so a
- * name can only ever sit next to its own bubble; without room it is left out.
  */
 export const CountryBubbles = ({
   data,
@@ -37,30 +33,14 @@ export const CountryBubbles = ({
   visible?: boolean;
 }) => {
   const { isDarkTheme } = useStore();
-  const { current: map } = useMap();
   const visibility = visible ? 'visible' : 'none';
 
   // Quarter steps: often enough to look continuous, rare enough to stay cheap.
-  // No room for names on a phone-sized world; tapping a bubble opens its dossier.
-  const hasLabels = visible && zoom > 0.4;
   const step = Math.round(Math.min(zoom, COUNTRY_MAX_ZOOM) * 4) / 4;
-  const { bubbles, leaders } = useMemo(() => spreadBubbles(data, step), [data, step]);
-
-  useEffect(() => {
-    if (!map) return;
-    const provideImage = () => {
-      if (map.hasImage(BLANK_IMAGE)) return;
-      map.addImage(BLANK_IMAGE, {
-        width: BLANK_SIZE,
-        height: BLANK_SIZE,
-        data: new Uint8Array(BLANK_SIZE * BLANK_SIZE * 4),
-      });
-    };
-    map.on('styleimagemissing', provideImage);
-    return () => {
-      map.off('styleimagemissing', provideImage);
-    };
-  }, [map]);
+  const { bubbles, labels, leaders } = useMemo(
+    () => layoutBubbles(data, step, step < COMPACT_ZOOM ? COMPACT_MIN_SCORE : 0),
+    [data, step]
+  );
 
   return (
     <>
@@ -89,19 +69,14 @@ export const CountryBubbles = ({
           layout={{ visibility }}
           paint={bubblePaint(isDarkTheme)}
         />
+      </Source>
+      <Source id="country-labels-source" type="geojson" data={labels}>
         <Layer
           id="country-bubble-labels"
           type="symbol"
           maxzoom={COUNTRY_MAX_ZOOM}
-          layout={{ ...bubbleLabelLayout, visibility: hasLabels ? 'visible' : 'none' }}
+          layout={{ ...bubbleLabelLayout, visibility }}
           paint={bubbleLabelPaint(isDarkTheme)}
-        />
-        {/* Above the labels, because Mapbox places upper symbol layers first. */}
-        <Layer
-          id="country-bubble-obstacles"
-          type="symbol"
-          maxzoom={COUNTRY_MAX_ZOOM}
-          layout={{ ...bubbleObstacleLayout(BLANK_IMAGE, BLANK_SIZE), visibility }}
         />
       </Source>
     </>

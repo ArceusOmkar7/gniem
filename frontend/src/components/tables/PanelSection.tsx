@@ -15,7 +15,7 @@ export const PanelSection = ({
   <section className="border-b border-line px-6 py-6 last:border-b-0">
     <div className="mb-3 flex flex-wrap items-baseline gap-x-2">
       <span className="flex items-center gap-0.5">
-        <h3 className="text-[0.9375rem] font-semibold tracking-[-0.005em] text-ink">{title}</h3>
+        <h3 className="text-base font-semibold tracking-[-0.005em] text-ink">{title}</h3>
         {info}
       </span>
       {note && <span className="text-xs text-ink-3">{note}</span>}
