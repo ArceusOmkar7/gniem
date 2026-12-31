@@ -1,6 +1,6 @@
 import { useMemo } from 'react';
 import { useQuery } from '@tanstack/react-query';
-import { Area, AreaChart, CartesianGrid, ComposedChart, Line, ResponsiveContainer, Tooltip, XAxis, YAxis } from 'recharts';
+import { Area, AreaChart, CartesianGrid, ComposedChart, Line, ReferenceLine, ResponsiveContainer, Tooltip, XAxis, YAxis } from 'recharts';
 
 import { apiService } from '../../services/api';
 import { useStore } from '../../store/useStore';
@@ -11,11 +11,13 @@ import type { Event } from '../../types';
 import { PanelMessage } from '../ui/Panel';
 import { axisProps, cursorProps } from '../../lib/chart';
 import { ChartTooltip } from '../ui/ChartTooltip';
+import { InfoTip } from '../ui/InfoTip';
+import { GLOSSARY } from '../../lib/glossary';
 import { PanelSection, Tag } from './PanelSection';
 
 type NamedCount = { name: string; count: number };
 type CountPoint = { date: string; count: number };
-type ForecastDatum = { date: string; predicted: number; band: [number, number] };
+type ForecastDatum = { date: string; observed?: number; predicted?: number; band?: [number, number] };
 
 const HALF_HOUR = 1000 * 60 * 30;
 
@@ -40,10 +42,14 @@ const ForecastTooltip = ({ active, payload }: { active?: boolean; payload?: { pa
   return (
     <ChartTooltip
       title={formatDate(point.date)}
-      rows={[
-        { label: 'Expected', value: Math.round(point.predicted).toLocaleString(), color: 'var(--color-conflict)' },
-        { label: 'Likely range', value: point.band.map((v) => Math.round(v).toLocaleString()).join(' – ') },
-      ]}
+      rows={
+        point.predicted == null
+          ? [{ label: 'Observed', value: (point.observed ?? 0).toLocaleString(), color: 'var(--color-ink-2)' }]
+          : [
+              { label: 'Expected', value: Math.round(point.predicted).toLocaleString(), color: 'var(--color-conflict)' },
+              { label: 'Likely range', value: (point.band ?? []).map((v) => Math.round(v).toLocaleString()).join(' – ') },
+            ]
+      }
     />
   );
 };
@@ -78,6 +84,13 @@ export const RegionalDossier = ({ countryCode }: { countryCode: string }) => {
     enabled,
     staleTime: HALF_HOUR, // computed nightly
   });
+  // Observed conflict events, so the forecast has something to be compared with.
+  const historyQuery = useQuery({
+    queryKey: ['regional-conflict-history', countryCode, dateRange],
+    queryFn: () =>
+      apiService.getDailyTrend(dateRange[0], dateRange[1], null, { countryCode, stateName: null, cityName: null }),
+    enabled,
+  });
   const briefingsQuery = useQuery({
     queryKey: ['regional-briefings'],
     queryFn: () => apiService.getBriefings(),
@@ -93,15 +106,26 @@ export const RegionalDossier = ({ countryCode }: { countryCode: string }) => {
     return scores.length % 2 ? scores[mid] : (scores[mid - 1] + scores[mid]) / 2;
   }, [topThreats]);
 
-  const forecast = useMemo<ForecastDatum[]>(
-    () =>
-      (forecastQuery.data?.predictions ?? []).map((p) => ({
+  const forecast = useMemo<ForecastDatum[]>(() => {
+    const predictions = forecastQuery.data?.predictions ?? [];
+    if (predictions.length === 0) return [];
+    const firstDay = predictions[0].date;
+    const observed = (historyQuery.data?.data ?? [])
+      .filter((day) => day.date < firstDay)
+      .map((day): ForecastDatum => ({ date: day.date, observed: day.conflict }));
+    return [
+      ...observed,
+      ...predictions.map((p) => ({
         date: p.date,
         predicted: Math.max(0, p.predicted_count),
-        band: [Math.max(0, p.lower_bound ?? p.predicted_count), Math.max(0, p.upper_bound ?? p.predicted_count)],
+        band: [Math.max(0, p.lower_bound ?? p.predicted_count), Math.max(0, p.upper_bound ?? p.predicted_count)] as [
+          number,
+          number,
+        ],
       })),
-    [forecastQuery.data]
-  );
+    ];
+  }, [forecastQuery.data, historyQuery.data]);
+  const forecastStart = forecastQuery.data?.predictions?.[0]?.date;
 
   const briefing = briefingsQuery.data?.data?.[countryCode.toUpperCase()];
   const counts = ((countsQuery.data?.data ?? []) as CountPoint[]).slice(-14);
@@ -114,7 +138,7 @@ export const RegionalDossier = ({ countryCode }: { countryCode: string }) => {
 
   return (
     <>
-      <PanelSection title="Threat score">
+      <PanelSection title="Threat score" info={<InfoTip label="threat score">{GLOSSARY.threat}</InfoTip>}>
         {risk && severity ? (
           <>
             <div className="flex items-baseline gap-2.5">
@@ -122,7 +146,11 @@ export const RegionalDossier = ({ countryCode }: { countryCode: string }) => {
               <span className={`text-sm font-medium ${severity.text}`}>{severity.label}</span>
               {topMedian !== null && (
                 <span className="ml-auto text-xs text-ink-3">
-                  {risk.score > topMedian ? 'Above' : risk.score < topMedian ? 'Below' : 'At'} the top-five median
+                  {risk.score > topMedian
+                    ? 'Above most of the top five'
+                    : risk.score < topMedian
+                      ? 'Below most of the top five'
+                      : 'Middle of the top five'}
                 </span>
               )}
             </div>
@@ -218,18 +246,30 @@ export const RegionalDossier = ({ countryCode }: { countryCode: string }) => {
                     activeDot={false}
                     isAnimationActive={false}
                   />
+                  {forecastStart && (
+                    <ReferenceLine x={forecastStart} stroke="var(--color-line-strong)" strokeDasharray="3 3" />
+                  )}
+                  <Line
+                    type="linear"
+                    dataKey="observed"
+                    stroke="var(--color-ink-2)"
+                    strokeWidth={1.75}
+                    dot={false}
+                    isAnimationActive={false}
+                  />
                   <Line
                     type="linear"
                     dataKey="predicted"
                     stroke="var(--color-conflict)"
                     strokeWidth={1.75}
+                    strokeDasharray="5 3"
                     dot={false}
                     isAnimationActive={false}
                   />
                 </ComposedChart>
               </ResponsiveContainer>
             </div>
-            <p className="mt-2 text-xs text-ink-3">Conflict events per day. The shaded band is the likely range.</p>
+            <p className="mt-2 text-xs text-ink-3">Conflict events per day: observed (solid), expected (dashed) and the likely range (shaded).</p>
           </>
         )}
       </PanelSection>

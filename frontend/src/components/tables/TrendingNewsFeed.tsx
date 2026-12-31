@@ -13,12 +13,12 @@ import { CountryName } from '../ui/CountryName';
 import { Panel, PanelMessage, SkeletonRows } from '../ui/Panel';
 
 const LIMIT = 50;
-const PREVIEW = 8;
+const PREVIEW = 6;
 const POPULAR_MENTIONS = 10;
 
 type TrendingNewsFeedProps = {
   category: string;
-  categoryLabel: string;
+  title: string;
   themeCategory: string | null;
 };
 
@@ -32,14 +32,15 @@ const GRID =
 const sortValue = (event: Event, key: SortKey) =>
   key === 'sql_date' ? Number(String(event.sql_date).replace(/\D/g, '')) : Number(event[key] ?? 0);
 
-export const TrendingNewsFeed = ({ category, categoryLabel, themeCategory }: TrendingNewsFeedProps) => {
-  const { dateRange, eventRootCodes, geoFilter, selectedEventId, setSelectedEvent } = useStore();
+export const TrendingNewsFeed = ({ category, title, themeCategory }: TrendingNewsFeedProps) => {
+  const { dateRange, dateWindowReady, eventRootCodes, geoFilter, selectedEventId, setSelectedEvent } = useStore();
   const { nameOf } = useCountries();
   const [sort, setSort] = useState<Sort>({ key: 'num_mentions', descending: true });
   const [expanded, setExpanded] = useState(false);
   const onlyPopular = category === 'POPULAR' || themeCategory === 'POPULAR_NEWS';
 
   const { data, isLoading, error } = useQuery({
+    enabled: dateWindowReady,
     queryKey: ['global-events', dateRange[0], dateRange[1], eventRootCodes, geoFilter, themeCategory, LIMIT],
     queryFn: () =>
       apiService.getGlobalEvents(dateRange[0], dateRange[1], eventRootCodes, LIMIT, geoFilter, themeCategory),
@@ -76,8 +77,8 @@ export const TrendingNewsFeed = ({ category, categoryLabel, themeCategory }: Tre
   );
 
   return (
-    <Panel title={`${categoryLabel} events`} note={events.length > 0 ? `${events.length} latest` : undefined}>
-      {isLoading ? (
+    <Panel title={title} note={events.length > 0 ? events.length === LIMIT ? `latest ${LIMIT}` : `${events.length} in this range` : undefined}>
+      {isLoading || !dateWindowReady ? (
         <SkeletonRows rows={6} className="h-11" />
       ) : error ? (
         <PanelMessage title="Events didn’t load" detail="Change a filter or reload to try again." />

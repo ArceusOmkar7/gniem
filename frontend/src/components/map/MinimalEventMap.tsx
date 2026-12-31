@@ -3,7 +3,7 @@ import Map, { Layer, NavigationControl, Source } from 'react-map-gl/mapbox';
 import type { MapRef, ViewState } from 'react-map-gl/mapbox';
 import type { FeatureCollection, Point } from 'geojson';
 import { useQuery } from '@tanstack/react-query';
-import { Maximize2 } from 'lucide-react';
+import { Globe, Maximize2 } from 'lucide-react';
 
 import { useStore } from '../../store/useStore';
 import { apiService } from '../../services/api';
@@ -11,6 +11,7 @@ import { heatmapPaint, mapPalette, rampGradient, tuneBasemap } from '../../lib/m
 import type { Event, MapAggregation } from '../../types';
 import { Panel } from '../ui/Panel';
 import { MapUnavailable } from './MapUnavailable';
+import { SelectedCountry } from './SelectedCountry';
 
 const TOKEN = import.meta.env.VITE_MAPBOX_ACCESS_TOKEN;
 const HAS_TOKEN = typeof TOKEN === 'string' && TOKEN.trim().length > 0;
@@ -43,6 +44,9 @@ export const MinimalEventMap = ({ themeCategory, onExpand, className }: MinimalE
     });
   }, []);
 
+  const [worldFor, setWorldFor] = useState<string | null>(null);
+  const focused = !!selectedCountry && worldFor !== selectedCountry;
+
   const { data } = useQuery({
     queryKey: ['minimal-map-data', viewport, dateRange, eventRootCodes, geoFilter, themeCategory],
     queryFn: () =>
@@ -72,14 +76,14 @@ export const MinimalEventMap = ({ themeCategory, onExpand, className }: MinimalE
   // Frame the selected country, or the whole world. A hand-moved map is left alone.
   const focus = useMemo<[[number, number], [number, number]]>(() => {
     const areas = ((data?.data ?? []) as MapAggregation[]).filter((d) => d.country_code === selectedCountry);
-    if (!selectedCountry || areas.length === 0) return WORLD_BOUNDS;
+    if (!focused || areas.length === 0) return WORLD_BOUNDS;
     const lons = areas.map((d) => d.lon);
     const lats = areas.map((d) => d.lat);
     return [
       [Math.min(...lons), Math.min(...lats)],
       [Math.max(...lons), Math.max(...lats)],
     ];
-  }, [data, selectedCountry]);
+  }, [data, selectedCountry, focused]);
 
   const frame = useCallback(
     (animate: boolean) => {
@@ -92,7 +96,7 @@ export const MinimalEventMap = ({ themeCategory, onExpand, className }: MinimalE
 
   useEffect(() => {
     movedView.current = null;
-  }, [selectedCountry]);
+  }, [selectedCountry, focused]);
   useEffect(() => {
     frame(true);
   }, [frame]);
@@ -108,10 +112,18 @@ export const MinimalEventMap = ({ themeCategory, onExpand, className }: MinimalE
       title="Where it’s happening"
       className={`overflow-hidden ${className ?? ''}`}
       actions={
-        <button type="button" onClick={expand} className="control h-7 px-2.5">
-          <Maximize2 size={13} />
-          Open map
-        </button>
+        <div className="flex gap-2">
+          {focused && (
+            <button type="button" onClick={() => setWorldFor(selectedCountry)} className="control">
+              <Globe size={13} />
+              World
+            </button>
+          )}
+          <button type="button" onClick={expand} className="control">
+            <Maximize2 size={13} />
+            Open map
+          </button>
+        </div>
       }
     >
       <div className="relative min-h-0 flex-1 border-t border-line">
@@ -141,12 +153,13 @@ export const MinimalEventMap = ({ themeCategory, onExpand, className }: MinimalE
               style={{ position: 'absolute', inset: 0 }}
             >
               <NavigationControl position="top-right" showCompass={false} />
+              <SelectedCountry />
               <Source id="minimal-source" type="geojson" data={geoJson}>
                 <Layer id="minimal-heat" type="heatmap" beforeId="road-label-simple" paint={heatmapPaint(isDarkTheme)} />
               </Source>
             </Map>
             <div className="pointer-events-none absolute top-3 left-3 flex items-center gap-2 rounded-control border border-line bg-panel px-2.5 py-1.5 text-xs text-ink-3">
-              <span className="text-ink-2">Event density</span> Low
+              <span className="text-ink-2 max-sm:hidden">Local event density</span> Low
               <span className="h-1.5 w-20 rounded-full" style={{ background: rampGradient(isDarkTheme) }} />
               High
             </div>

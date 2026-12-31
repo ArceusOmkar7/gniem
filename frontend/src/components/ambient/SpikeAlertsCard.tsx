@@ -3,13 +3,13 @@ import { useState } from 'react';
 
 import { useStore } from '../../store/useStore';
 import { useUnusualActivity, type UnusualCountry } from '../../hooks/useUnusualActivity';
+import { InfoTip } from '../ui/InfoTip';
+import { GLOSSARY } from '../../lib/glossary';
 import { CountryName } from '../ui/CountryName';
 import { Panel, PanelMessage, SkeletonRows } from '../ui/Panel';
 
 /** Rows shown before expanding. Expanding scrolls in place, so the layout holds still. */
 const PREVIEW = 5;
-
-const ratioColor = (ratio: number) => (ratio >= 5 ? 'text-conflict' : ratio >= 3 ? 'text-elevated' : 'text-caution');
 
 const describe = ({ spike, reason }: UnusualCountry) =>
   spike
@@ -29,7 +29,10 @@ export const SpikeAlertsCard = ({ className }: { className?: string }) => {
   const visible = expanded ? countries : countries.slice(0, PREVIEW);
 
   return (
-    <Panel title="Unusual activity" note={countries.length > 0 ? 'last 24 hours' : undefined} className={className}>
+    <Panel title="Unusual activity"
+      note={countries.length > 0 ? 'last 24 hours' : undefined}
+      info={<InfoTip label="unusual activity">{GLOSSARY.unusual}</InfoTip>}
+      className={className}>
       {isLoading ? (
         <SkeletonRows rows={PREVIEW} className="h-11" />
       ) : isError ? (
@@ -38,7 +41,7 @@ export const SpikeAlertsCard = ({ className }: { className?: string }) => {
         <PanelMessage title="Nothing unusual" detail="Every country is within its normal range for the last 24 hours." />
       ) : (
         <>
-          <ul className="h-70 flex-auto overflow-y-auto px-2">
+          <ul className="h-73 flex-auto overflow-y-auto px-2 pb-3">
             {visible.map((country) => (
               <li key={country.code}>
                 <button
@@ -53,8 +56,8 @@ export const SpikeAlertsCard = ({ className }: { className?: string }) => {
                       <CountryName display={country.display} code={country.code} />
                     </span>
                     {country.spike ? (
-                      <span className={`shrink-0 text-ui font-medium tabular-nums ${ratioColor(country.spike.ratio)}`}>
-                        {country.spike.ratio.toFixed(1)}× usual
+                      <span className={"shrink-0 text-ui text-ink-2 tabular-nums"}>
+                        <span className="font-semibold text-ink">{country.spike.ratio.toFixed(1)}×</span> usual
                       </span>
                     ) : (
                       <span className="shrink-0 text-ui text-ink-2">Pattern change</span>

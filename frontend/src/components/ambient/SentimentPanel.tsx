@@ -1,6 +1,8 @@
 import { usePulse } from '../../hooks/usePulse';
 import { formatSigned } from '../../lib/format';
 import { toneLabel } from '../../lib/severity';
+import { InfoTip } from '../ui/InfoTip';
+import { GLOSSARY } from '../../lib/glossary';
 import { Panel, PanelMessage, SkeletonRows } from '../ui/Panel';
 
 const PARTS = [
@@ -26,9 +28,9 @@ export const SentimentPanel = ({
   const hasData = !!sentiment && PARTS.some((part) => sentiment[part.key] > 0);
 
   return (
-    <Panel title="Sentiment" note="share of events" className={className}>
+    <Panel title="Event mix" note="share of events" className={className}>
       {isError ? (
-        <PanelMessage title="Sentiment didn’t load" detail="It will retry on the next refresh." />
+        <PanelMessage title="The event mix didn’t load" detail="It will retry on the next refresh." />
       ) : !data ? (
         <SkeletonRows rows={4} />
       ) : !hasData ? (
@@ -41,9 +43,9 @@ export const SentimentPanel = ({
             ))}
           </div>
 
-          <dl className="mt-3 flex flex-1 flex-col divide-y divide-line">
+          <dl className="mt-2 flex flex-col divide-y divide-line">
             {PARTS.map((part) => (
-              <div key={part.key} className="flex min-h-10 flex-1 items-center gap-3">
+              <div key={part.key} className="flex h-11 items-center gap-3">
                 <span className={`size-2 shrink-0 rounded-full ${part.bar}`} />
                 <dt className="flex-1 text-ui text-ink">
                   {part.label} <span className="ml-1 text-xs text-ink-3">{part.note}</span>
@@ -54,9 +56,12 @@ export const SentimentPanel = ({
           </dl>
 
           {tone != null && (
-            <div className="border-t border-line pt-4">
+            <div className="mt-auto border-t border-line pt-3.5">
               <div className="flex items-baseline justify-between text-ui">
-                <span className="text-ink-2">Average tone</span>
+                <span className="flex items-center gap-0.5 text-ink-2">
+                  Average tone
+                  <InfoTip label="tone">{GLOSSARY.tone}</InfoTip>
+                </span>
                 <span className="font-medium text-ink tabular-nums">
                   {formatSigned(tone, 2)} <span className="ml-1 font-normal text-ink-3">{toneLabel(tone)}</span>
                 </span>
@@ -87,7 +92,7 @@ export const ToneScale = ({
         <span className="absolute top-1/2 left-1/2 h-2 w-px -translate-y-1/2 bg-line-strong" />
         <span
           className="absolute top-1/2 size-3 -translate-x-1/2 -translate-y-1/2 rounded-full border-2 border-panel bg-ink"
-          style={{ left: `${position}%` }}
+          style={{ left: `calc(6px + ${position / 100} * (100% - 12px))` }}
         />
       </div>
       <div className="mt-2 flex justify-between text-xs text-ink-3 tabular-nums">

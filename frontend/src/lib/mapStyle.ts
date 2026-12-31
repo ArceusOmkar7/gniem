@@ -24,8 +24,8 @@ type MapPalette = {
 const DARK: MapPalette = {
   style: 'mapbox://styles/mapbox/dark-v11',
   land: '#2b3239',
-  water: '#191e22',
-  space: '#101316',
+  water: '#1b2126',
+  space: '#0e1114',
   ramp: ['#2f6476', '#4c92a8', '#72bcd4', '#a9dcec', '#eefafd'],
   volume: '#72bcd4',
   conflict: '#e67e73',
@@ -163,19 +163,24 @@ export function tuneBasemap(map: MapboxMap, isDark: boolean) {
 
   map.setPaintProperty('land', 'background-color', land);
   map.setPaintProperty('water', 'fill-color', water);
-  for (const id of ['national-park', 'landuse']) {
+  for (const id of ['national-park', 'landuse', 'continent-label']) {
     if (map.getLayer(id)) map.setLayoutProperty(id, 'visibility', 'none');
+  }
+  // City names only help once a country fills the view.
+  for (const id of ['settlement-major-label', 'settlement-minor-label']) {
+    if (map.getLayer(id)) map.setLayerZoomRange(id, 3.5, 22);
   }
   for (const id of ['country-label', 'settlement-major-label']) {
     if (!map.getLayer(id)) continue;
     map.setPaintProperty(id, 'text-color', label);
     map.setPaintProperty(id, 'text-halo-color', land);
+    map.setPaintProperty(id, 'text-halo-width', 1.75);
   }
   map.setFog({
     color: space,
     'high-color': space,
     'space-color': space,
-    'horizon-blend': 0.02,
+    'horizon-blend': 0.015,
     'star-intensity': 0,
   });
 }

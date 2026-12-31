@@ -1,11 +1,24 @@
 import type { ReactNode } from 'react';
 
 /** Sections in the side panel are separated by space and a hairline, never boxed. */
-export const PanelSection = ({ title, note, children }: { title: string; note?: ReactNode; children: ReactNode }) => (
+export const PanelSection = ({
+  title,
+  note,
+  info,
+  children,
+}: {
+  title: string;
+  note?: ReactNode;
+  info?: ReactNode;
+  children: ReactNode;
+}) => (
   <section className="border-b border-line px-6 py-6 last:border-b-0">
-    <div className="mb-3 flex items-baseline justify-between gap-3">
-      <h3 className="text-sm font-semibold text-ink">{title}</h3>
-      {note && <span className="text-right text-xs text-ink-3">{note}</span>}
+    <div className="mb-3 flex flex-wrap items-baseline gap-x-2">
+      <span className="flex items-center gap-0.5">
+        <h3 className="text-sm font-semibold text-ink">{title}</h3>
+        {info}
+      </span>
+      {note && <span className="text-xs text-ink-3">{note}</span>}
     </div>
     {children}
   </section>

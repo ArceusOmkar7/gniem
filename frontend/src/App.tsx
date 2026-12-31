@@ -1,6 +1,6 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { useQuery } from '@tanstack/react-query';
-import { Calendar, ChevronDown, LayoutDashboard, Map as MapIcon, Moon, SlidersHorizontal, Sun, X } from 'lucide-react';
+import { Calendar, ChevronDown, LayoutDashboard, ListFilter, Map as MapIcon, Moon, SlidersHorizontal, Sun, X } from 'lucide-react';
 
 import { DateRangeSlider } from './components/ambient/DateRangeSlider';
 import { EventTrendChart } from './components/ambient/EventTrendChart';
@@ -74,6 +74,7 @@ function App() {
   const [activeThemeCategory, setActiveThemeCategory] = useState<string | null>(null);
   const [showDateSlider, setShowDateSlider] = useState(false);
   const [showSystemPanel, setShowSystemPanel] = useState(false);
+  const [showMobileFilters, setShowMobileFilters] = useState(false);
   const hasAlignedDateWindow = useRef(false);
   const datePopoverRef = useRef<HTMLDivElement>(null);
   const systemPanelRef = useRef<HTMLDivElement>(null);
@@ -161,7 +162,14 @@ function App() {
     else if (activeThemeCategory === 'POPULAR_NEWS') setActiveThemeCategory(null);
   };
 
-  const isFiltered = activeCategory !== 'ALL' || activeThemeCategory !== null || geoFilter.countryCode !== null;
+  const activeFilterCount = [
+    activeCategory !== 'ALL',
+    activeThemeCategory !== null && activeCategory !== 'POPULAR',
+    geoFilter.countryCode,
+    geoFilter.stateName,
+    geoFilter.cityName,
+  ].filter(Boolean).length;
+  const isFiltered = activeFilterCount > 0;
   const clearFilters = () => {
     setActiveCategory('ALL');
     setEventRootCodes(null);
@@ -191,12 +199,19 @@ function App() {
             ]}
           />
 
-          <div className="ml-auto flex items-center gap-1.5">
-            <span className="flex items-center gap-2 text-xs text-ink-3 sm:mr-2">
+          <div className="-mr-2 ml-auto flex items-center gap-1">
+            <span className="flex items-center gap-2 text-xs whitespace-nowrap text-ink-3 max-sm:gap-1.5 sm:mr-2">
               <span className={`size-1.5 rounded-full ${healthQuery.isError ? 'bg-conflict' : 'bg-good'}`} />
-              <span className="max-sm:sr-only">
-                {healthQuery.isError ? 'Server offline' : lastSync ? `Synced ${formatAgo(lastSync)}` : 'Connecting'}
-              </span>
+              {healthQuery.isError ? (
+                'Offline'
+              ) : lastSync ? (
+                <span>
+                  <span className="max-sm:hidden">Synced </span>
+                  {formatAgo(lastSync)}
+                </span>
+              ) : (
+                'Connecting'
+              )}
             </span>
             <button
               type="button"
@@ -219,7 +234,7 @@ function App() {
           </div>
         </div>
 
-        <div className="flex items-center gap-2 overflow-x-auto border-t border-line px-4 py-2 [scrollbar-width:none] sm:flex-wrap sm:overflow-visible sm:px-5">
+        <div className="flex flex-wrap items-center gap-2 border-t border-line px-4 py-2 sm:px-5">
           <div className="relative shrink-0" ref={datePopoverRef}>
             <button
               type="button"
@@ -243,6 +258,20 @@ function App() {
             )}
           </div>
 
+          <button
+            type="button"
+            onClick={() => setShowMobileFilters((open) => !open)}
+            aria-expanded={showMobileFilters}
+            className="control sm:hidden"
+          >
+            <ListFilter size={14} className="text-ink-3" />
+            Filters
+            {activeFilterCount > 0 && (
+              <span className="rounded-full bg-accent px-1.5 text-xs font-semibold text-accent-ink">{activeFilterCount}</span>
+            )}
+          </button>
+
+          <div className={`${showMobileFilters ? 'flex' : 'hidden'} flex-wrap items-center gap-2 max-sm:basis-full sm:contents`}>
           <SearchableDropdown
             title="Category"
             value={activeCategory}
@@ -270,6 +299,7 @@ function App() {
               Clear filters
             </button>
           )}
+          </div>
         </div>
       </header>
 
@@ -294,15 +324,13 @@ function App() {
                   <EventTrendChart themeCategory={activeThemeCategory} className="@4xl:col-span-8" />
                   <SpikeAlertsCard className="@4xl:col-span-4" />
 
-                  {activeCategory !== 'ALL' && (
-                    <div className="min-w-0 @4xl:col-span-12">
-                      <TrendingNewsFeed
-                        category={activeCategory}
-                        categoryLabel={categoryLabel}
-                        themeCategory={activeThemeCategory}
-                      />
-                    </div>
-                  )}
+                  <div className="min-w-0 @4xl:col-span-12">
+                    <TrendingNewsFeed
+                      category={activeCategory}
+                      title={activeCategory === 'ALL' ? 'Recent events' : `${categoryLabel} events`}
+                      themeCategory={activeThemeCategory}
+                    />
+                  </div>
 
                   <TopEntitiesPanel themeCategory={activeThemeCategory} className="@4xl:col-span-6" />
                   <TopSourcesPanel themeCategory={activeThemeCategory} className="@4xl:col-span-6" />

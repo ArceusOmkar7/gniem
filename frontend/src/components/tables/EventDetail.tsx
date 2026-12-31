@@ -4,11 +4,14 @@ import { ArrowUpRight, Sparkles } from 'lucide-react';
 
 import { apiService } from '../../services/api';
 import { useStore } from '../../store/useStore';
+import { countryLabel, useCountries } from '../../hooks/useCountries';
 import { QUAD_CLASS_LABELS, actorText, cleanGkgTheme } from '../../lib/gdelt-lookups';
 import { formatName, formatPercent, formatSigned, hostname } from '../../lib/format';
 import { goldsteinLabel, signText, toneLabel } from '../../lib/severity';
 import type { Event, EventAnalysis } from '../../types';
 import { ToneScale } from '../ambient/SentimentPanel';
+import { InfoTip } from '../ui/InfoTip';
+import { GLOSSARY } from '../../lib/glossary';
 import { PanelSection, Tag } from './PanelSection';
 
 const unique = (items: string[] | undefined, limit: number) =>
@@ -35,14 +38,16 @@ export const EventDetail = ({ event }: { event: Event }) => {
 
   return (
     <>
-      <PanelSection title="Impact" note={goldsteinLabel(goldstein)}>
-        <div className="flex items-baseline justify-between">
-          <span className="text-ui text-ink-2">Goldstein scale</span>
-          <span className={`text-2xl font-semibold tracking-[-0.02em] tabular-nums ${signText(goldstein)}`}>
+      <PanelSection title="Goldstein score" info={<InfoTip label="the Goldstein score">{GLOSSARY.goldstein}</InfoTip>}>
+        <div className="flex items-baseline gap-2.5">
+          <span className="text-4xl leading-none font-semibold tracking-[-0.03em] text-ink tabular-nums">
             {formatSigned(goldstein)}
           </span>
+          <span className={`text-sm font-medium ${goldstein >= -2 && goldstein <= 2 ? 'text-ink-2' : signText(goldstein)}`}>
+            {goldsteinLabel(goldstein)}
+          </span>
         </div>
-        <ToneScale value={goldstein} limit={10} className="mt-3" />
+        <ToneScale value={goldstein} limit={10} className="mt-5" />
         <dl className="mt-4">
           {quad && (
             <Fact label="Class">
@@ -170,6 +175,12 @@ const hideOnError = (event: React.SyntheticEvent<HTMLImageElement>) => {
 };
 
 const AnalysisResult = ({ analysis }: { analysis: EventAnalysis }) => {
+  const { countries } = useCountries();
+  // The model returns plain names; show them the way the rest of the app does.
+  const withCode = (name: string) => {
+    const match = countries.find((c) => c.name.toLowerCase() === name.toLowerCase());
+    return match ? countryLabel(match) : name;
+  };
   const images = (analysis.images ?? []).slice(0, 4);
   const embeds = (analysis.embeds ?? []).slice(0, 2);
 
@@ -183,7 +194,7 @@ const AnalysisResult = ({ analysis }: { analysis: EventAnalysis }) => {
           </Fact>
         </dl>
         <div className="mt-3 flex flex-col gap-4">
-          <TagGroup label="Countries" items={analysis.entities.countries} />
+          <TagGroup label="Countries" items={analysis.entities.countries.map(withCode)} />
           <TagGroup label="Organizations" items={analysis.entities.organizations} />
           <TagGroup label="People" items={analysis.entities.persons} />
           <TagGroup label="Themes" items={analysis.themes} />

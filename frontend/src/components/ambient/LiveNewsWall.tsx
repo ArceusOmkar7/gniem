@@ -55,7 +55,7 @@ export const LiveNewsWall = ({ className }: { className?: string }) => {
       ) : liveQuery.isError || !current ? (
         <PanelMessage title="Live channels didn’t load" detail="Reload the page to try again." />
       ) : (
-        <div className="grid flex-1 gap-4 px-5 pt-1 pb-5 @3xl:grid-cols-[minmax(0,1fr)_17rem]">
+        <div className="grid flex-1 gap-4 px-5 pt-1 pb-5 @3xl:grid-cols-[minmax(0,27rem)_minmax(0,1fr)]">
           <div className="relative aspect-video overflow-hidden rounded-control bg-well">
             {!current.embed_url ? (
               <PanelMessage
@@ -89,14 +89,15 @@ export const LiveNewsWall = ({ className }: { className?: string }) => {
                     key={current.video_id}
                     src={`https://i.ytimg.com/vi/${current.video_id}/hqdefault.jpg`}
                     alt=""
-                    className="absolute inset-0 size-full object-cover"
+                    // Slightly over-scaled: many channel posters carry a printed frame.
+                    className="absolute inset-0 size-full scale-108 object-cover saturate-50"
                     onError={(event) => {
                       event.currentTarget.hidden = true;
                     }}
                   />
                 )}
                 {/* Dark in both themes, because it sits on a photo. */}
-                <span className="absolute inset-0 bg-[#101316]/60 transition-colors duration-200 group-hover:bg-[#101316]/50" />
+                <span className="absolute inset-0 bg-[#101316]/65 transition-colors duration-200 group-hover:bg-[#101316]/55" />
                 <span className="relative flex size-12 items-center justify-center rounded-full bg-white text-[#101316] transition-transform duration-200 ease-out group-hover:scale-105">
                   <Play size={20} className="ml-0.5" fill="currentColor" />
                 </span>
@@ -105,21 +106,21 @@ export const LiveNewsWall = ({ className }: { className?: string }) => {
             )}
           </div>
 
-          <ul className="flex flex-col gap-1">
+          <ul className="flex flex-col gap-0.5">
             {channels.map((channel, index) => {
               const active = channel.id === current.id;
               return (
-                <li key={`${channel.id}-${index}`} className="flex min-h-10 flex-1 items-center gap-1">
+                <li key={`${channel.id}-${index}`} data-selected={active} className="row relative flex h-11 items-center pr-1.5">
                   <button
                     type="button"
                     aria-pressed={active}
                     onClick={() => setSelectedId(channel.id)}
-                    className={`row flex h-full min-w-0 flex-1 items-center gap-3 px-3 text-left text-ui ${
+                    className={`flex h-full min-w-0 flex-1 items-center gap-3 px-3 text-left text-ui before:absolute before:inset-0 ${
                       active ? 'font-medium text-ink' : 'text-ink-2 hover:text-ink'
                     }`}
                   >
                     <span
-                      className={`size-2 shrink-0 rounded-full ${channel.embed_url ? 'bg-conflict' : 'border border-line-strong'}`}
+                      className={`size-2 shrink-0 rounded-full ${channel.embed_url ? 'bg-accent' : 'border border-line-strong'}`}
                     />
                     <span className="min-w-0 flex-1 truncate">{channel.name}</span>
                     <span className="text-xs font-normal text-ink-3">{channel.embed_url ? 'Live' : 'Off air'}</span>
@@ -128,7 +129,7 @@ export const LiveNewsWall = ({ className }: { className?: string }) => {
                     href={channelUrl(channel)}
                     target="_blank"
                     rel="noreferrer"
-                    className="icon-button"
+                    className="icon-button relative"
                     aria-label={`Open ${channel.name} on YouTube`}
                     title="Open on YouTube"
                   >

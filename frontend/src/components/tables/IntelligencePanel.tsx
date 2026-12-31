@@ -1,5 +1,5 @@
 import { useEffect, useRef } from 'react';
-import { ArrowLeft, ArrowUpRight, X } from 'lucide-react';
+import { ArrowLeft, ArrowUpRight, ListFilter, X } from 'lucide-react';
 
 import { useStore } from '../../store/useStore';
 import { useCountries } from '../../hooks/useCountries';
@@ -14,7 +14,7 @@ import { RegionalDossier } from './RegionalDossier';
  * screens so the dashboard and map stay visible, and covers the page on phones.
  */
 export const IntelligencePanel = () => {
-  const { selectedEvent, setSelectedEvent, selectedCountry, setSelectedCountry, dateRange } = useStore();
+  const { selectedEvent, setSelectedEvent, selectedCountry, setSelectedCountry, dateRange, geoFilter, setGeoFilter } = useStore();
   const { nameOf } = useCountries();
   const scrollRef = useRef<HTMLDivElement>(null);
 
@@ -34,6 +34,7 @@ export const IntelligencePanel = () => {
 
   if (!open) return null;
 
+  const isFilteredHere = !!selectedCountry && geoFilter.countryCode === selectedCountry;
   const eventCountry = selectedEvent?.action_geo_country_code;
   const backToCountry = () => {
     if (!eventCountry) return;
@@ -73,6 +74,16 @@ export const IntelligencePanel = () => {
                 <CountryName display={nameOf(selectedCountry)} code={selectedCountry} />
               </h2>
               <p className="mt-1 text-ui text-ink-3">{formatRange(dateRange[0], dateRange[1])}</p>
+              <button
+                type="button"
+                onClick={() =>
+                  setGeoFilter({ countryCode: isFilteredHere ? null : selectedCountry, stateName: null, cityName: null })
+                }
+                className="control mt-3"
+              >
+                <ListFilter size={14} className="text-ink-3" />
+                {isFilteredHere ? 'Show the whole world' : 'Filter everything to this country'}
+              </button>
             </>
           )}
         </div>
@@ -101,10 +112,10 @@ export const IntelligencePanel = () => {
             href={selectedEvent.source_url}
             target="_blank"
             rel="noopener noreferrer"
-            className="flex items-center justify-between gap-3 text-ui text-ink-2 hover:text-ink"
+            className="control h-10 w-full justify-center text-ink"
           >
             <span className="truncate">Read the article on {hostname(selectedEvent.source_url)}</span>
-            <ArrowUpRight size={16} className="shrink-0" />
+            <ArrowUpRight size={15} className="shrink-0 text-ink-3" />
           </a>
         </footer>
       )}

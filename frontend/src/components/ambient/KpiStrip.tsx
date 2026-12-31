@@ -1,7 +1,7 @@
 import type { ReactNode } from 'react';
 
 import { usePreviousPulse, usePulse } from '../../hooks/usePulse';
-import { formatCompact, formatPercent, formatSigned } from '../../lib/format';
+import { formatPercent, formatSigned } from '../../lib/format';
 import { CountryName } from '../ui/CountryName';
 
 const Kpi = ({
@@ -78,7 +78,7 @@ export const KpiStrip = ({ themeCategory }: { themeCategory: string | null }) =>
             missing
           )
         }
-        note={pulse && `${formatCompact(pulse.most_active_count)} events`}
+        note={pulse && `${pulse.most_active_count.toLocaleString()} events`}
       />
       <Kpi
         label="Most hostile"

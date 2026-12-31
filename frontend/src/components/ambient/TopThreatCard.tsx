@@ -11,6 +11,8 @@ import { useUnusualActivity } from '../../hooks/useUnusualActivity';
 import { formatPercent, formatSigned } from '../../lib/format';
 import { threatSeverity } from '../../lib/severity';
 import type { CountryDelta, ThreatCountryEntry } from '../../types';
+import { InfoTip } from '../ui/InfoTip';
+import { GLOSSARY } from '../../lib/glossary';
 import { CountryName } from '../ui/CountryName';
 import { Panel, PanelMessage, SkeletonRows } from '../ui/Panel';
 import { UnusualTag } from '../ui/UnusualTag';
@@ -29,7 +31,7 @@ const ThreatRow = ({
   onClick: () => void;
 }) => {
   const severity = threatSeverity(entry.score);
-  const change = delta?.score_delta ?? 0;
+  const change = delta?.score_delta;
   const facts = [
     `${formatPercent(entry.conflict_ratio, 0)} conflict`,
     entry.avg_goldstein != null ? `Goldstein ${formatSigned(entry.avg_goldstein)}` : null,
@@ -50,13 +52,9 @@ const ThreatRow = ({
           </span>
           {unusual && <UnusualTag />}
           <span className="ml-auto grid shrink-0 grid-cols-[1.25rem_4.25rem_1.75rem] items-baseline text-right text-xs tabular-nums">
-            {change !== 0 ? (
-              <span className="text-ink-2" title={`${change > 0 ? 'Up' : 'Down'} ${Math.abs(change)} since the week before`}>
-                {formatSigned(change, 0)}
-              </span>
-            ) : (
-              <span />
-            )}
+            <span className="text-ink-2" title="Change since the week before">
+              {change == null ? '–' : formatSigned(change, 0)}
+            </span>
             <span className={severity.text}>{severity.label}</span>
             <span className="text-sm font-semibold text-ink">{entry.score}</span>
           </span>
@@ -108,7 +106,10 @@ export const TopThreatCard = ({ className }: { className?: string }) => {
   };
 
   return (
-    <Panel title="Highest threat" note="with 7-day change" className={className}>
+    <Panel title="Highest threat"
+      note="with 7-day change"
+      info={<InfoTip label="threat score">{GLOSSARY.threat}</InfoTip>}
+      className={className}>
       {threatQuery.isError ? (
         <PanelMessage title="Threat scores didn’t load" detail="They will retry within two minutes." />
       ) : !threats ? (
@@ -116,7 +117,7 @@ export const TopThreatCard = ({ className }: { className?: string }) => {
       ) : threats.length === 0 ? (
         <PanelMessage title="No scores for this range" detail="Widen the date range or clear a filter." />
       ) : (
-        <ol className="flex min-h-0 flex-1 flex-col overflow-y-auto px-2 pb-3">
+        <ol className="@container flex min-h-0 flex-1 flex-col overflow-y-auto px-2 pb-3">
           {threats.map((entry) => (
             <ThreatRow
               key={entry.country_code}

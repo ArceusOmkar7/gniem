@@ -10,8 +10,8 @@
   --font-sans: "Inter Variable", system-ui, sans-serif;
   --font-mono: "JetBrains Mono Variable", ui-monospace, monospace;
 
-  --text-xs: 0.75rem;
-  --text-xs--line-height: 1rem;
+  --text-xs: 0.78125rem;
+  --text-xs--line-height: 1.0625rem;
   --text-ui: 0.8125rem;
   --text-ui--line-height: 1.25rem;
 
@@ -32,7 +32,7 @@
   /* Text */
   --color-ink: #e9ecee;
   --color-ink-2: #adb5bd;
-  --color-ink-3: #97a1ab;
+  --color-ink-3: #a0aab4;
 
   /* Interaction */
   --color-accent: #72bcd4;
@@ -138,7 +138,8 @@
 /* Selectable list rows. The selected one gets a tint and a full outline. */
 @utility row {
   @apply rounded-control transition-colors duration-150 hover:bg-hover;
-  &[aria-pressed="true"] {
+  &[aria-pressed="true"],
+  &[data-selected="true"] {
     @apply bg-accent-soft;
     box-shadow: inset 0 0 0 1px color-mix(in oklab, var(--color-accent) 45%, transparent);
   }
@@ -158,9 +159,9 @@
 .range-thumb::-moz-range-track { height: 0; background: transparent; }
 .range-thumb::-webkit-slider-thumb {
   appearance: none;
-  width: 18px;
-  height: 18px;
-  margin-top: -9px;
+  width: 20px;
+  height: 20px;
+  margin-top: -10px;
   border-radius: 999px;
   border: 2px solid var(--color-accent);
   background: var(--color-panel);
@@ -181,7 +182,9 @@
 
 /* Mapbox chrome, brought in line with the panels around it. */
 .mapboxgl-map { font: inherit; }
-.mapboxgl-ctrl-top-right .mapboxgl-ctrl { margin: var(--map-inset, 12px) var(--map-inset, 12px) 0 0; }
+.mapboxgl-ctrl-top-right .mapboxgl-ctrl { margin: 12px 12px 0 0; }
+.mapboxgl-ctrl-bottom-right .mapboxgl-ctrl-group { margin: 0 20px 12px 0; }
+.mapboxgl-ctrl-bottom-right .mapboxgl-ctrl-logo { margin: 0 12px 0 0; }
 .mapboxgl-ctrl-group {
   background: var(--color-panel) !important;
   border: 1px solid var(--color-line);

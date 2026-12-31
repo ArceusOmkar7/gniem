@@ -2,6 +2,7 @@ import type { ReactNode } from 'react';
 
 import { mapPalette, rampGradient, volumeRadius } from '../../lib/mapStyle';
 import { useStore } from '../../store/useStore';
+import { UnusualMark } from '../ui/UnusualTag';
 
 type MapLegendProps = {
   /** World and country zooms return counts per area; closer zooms return events. */
@@ -24,7 +25,7 @@ export const MapLegend = ({ isAggregated, hasUnusual }: MapLegendProps) => {
   const isPoints = mapMode === 'clusters';
 
   return (
-    <div className="absolute bottom-5 left-5 z-10 w-56 rounded-panel border border-line bg-panel px-4 py-3.5">
+    <div className="absolute bottom-5 left-5 z-10 w-60 rounded-panel border border-line bg-panel px-4 py-3.5">
       {!isAggregated ? (
         <>
           <h2 className="text-ui font-medium text-ink">Goldstein scale</h2>
@@ -66,7 +67,7 @@ export const MapLegend = ({ isAggregated, hasUnusual }: MapLegendProps) => {
         </>
       ) : (
         <>
-          <h2 className="text-ui font-medium text-ink">Event density</h2>
+          <h2 className="text-ui font-medium text-ink">Local event density</h2>
           <div className="mt-3 h-2 rounded-full" style={{ background: rampGradient(isDarkTheme) }} />
           <div className="mt-1.5 flex justify-between text-xs text-ink-3">
             <span>Low</span>
@@ -83,16 +84,7 @@ export const MapLegend = ({ isAggregated, hasUnusual }: MapLegendProps) => {
             </Key>
           )}
           {hasUnusual && (
-            <Key
-              mark={
-                <span
-                  className="flex size-4 items-center justify-center rounded-full border"
-                  style={{ borderColor: palette.caution }}
-                >
-                  <span className="size-2 rounded-full border-[1.5px]" style={{ borderColor: palette.caution }} />
-                </span>
-              }
-            >
+            <Key mark={<UnusualMark className="size-4" />}>
               Unusual activity
             </Key>
           )}

@@ -20,6 +20,8 @@ import {
 import { Segmented } from '../ui/Segmented';
 import { MapLegend } from './MapLegend';
 import { MapUnavailable } from './MapUnavailable';
+import { SelectedCountry } from './SelectedCountry';
+import { TopThreatCard } from '../ambient/TopThreatCard';
 
 type BBox = { n: number; s: number; e: number; w: number };
 type PointCollection = FeatureCollection<Point>;
@@ -77,6 +79,7 @@ export const GlobalEventMap: React.FC<{ themeCategory?: string | null }> = ({ th
     setSelectedEvent,
     setSelectedCountry,
     selectedEventId,
+    selectedCountry,
     mapMode,
     setMapMode,
     dateWindowReady,
@@ -322,7 +325,7 @@ export const GlobalEventMap: React.FC<{ themeCategory?: string | null }> = ({ th
   const showPopular = showOnlyPopular || mapMode === 'clusters';
 
   return (
-    <div className="relative size-full [--map-inset:20px]">
+    <div className="relative size-full">
       {busy && (
         <div className="absolute inset-x-0 top-0 z-20 h-0.5 overflow-hidden" role="progressbar" aria-label="Loading events">
           <div className="h-full w-1/3 animate-sweep bg-accent" />
@@ -344,7 +347,8 @@ export const GlobalEventMap: React.FC<{ themeCategory?: string | null }> = ({ th
         logoPosition="bottom-right"
         style={{ width: '100%', height: '100%' }}
       >
-        <NavigationControl position="top-right" showCompass={false} />
+        <NavigationControl position="bottom-right" showCompass={false} />
+        <SelectedCountry />
 
         {aggregatedGeoJson && (
           <Source id="agg-source" type="geojson" data={aggregatedGeoJson}>
@@ -381,14 +385,14 @@ export const GlobalEventMap: React.FC<{ themeCategory?: string | null }> = ({ th
 
         {unusualGeoJson && !showOnlyPopular && (
           <Source id="unusual-source" type="geojson" data={unusualGeoJson}>
-            <Layer id="unusual-inner" type="circle" paint={unusualPaint(isDarkTheme, 'inner')} />
-            <Layer id="unusual-outer" type="circle" paint={unusualPaint(isDarkTheme, 'outer')} />
+            <Layer id="unusual-inner" type="circle" beforeId={FIRST_LABEL_LAYER} paint={unusualPaint(isDarkTheme, 'inner')} />
+            <Layer id="unusual-outer" type="circle" beforeId={FIRST_LABEL_LAYER} paint={unusualPaint(isDarkTheme, 'outer')} />
           </Source>
         )}
 
         {detailedGeoJson && !showOnlyPopular && (
           <Source id="events-source" type="geojson" data={detailedGeoJson}>
-            <Layer id="events-layer" type="circle" paint={eventCirclePaint(isDarkTheme, selectedEventId)} />
+            <Layer id="events-layer" type="circle" beforeId={FIRST_LABEL_LAYER} paint={eventCirclePaint(isDarkTheme, selectedEventId)} />
           </Source>
         )}
 
@@ -398,6 +402,7 @@ export const GlobalEventMap: React.FC<{ themeCategory?: string | null }> = ({ th
             <Layer
               id="popular-layer"
               type="circle"
+              beforeId={FIRST_LABEL_LAYER}
               layout={{ visibility: showPopular ? 'visible' : 'none' }}
               paint={popularPaint(isDarkTheme)}
             />
@@ -433,6 +438,9 @@ export const GlobalEventMap: React.FC<{ themeCategory?: string | null }> = ({ th
       ) : (
         mapResponse?.count === 0 && !busy && <MapNotice>No events here. Zoom out or widen the date range.</MapNotice>
       )}
+
+      {/* Fills the space beside the globe until a dossier takes the right-hand side. */}
+      {!selectedCountry && <TopThreatCard className="absolute top-5 right-5 z-10 hidden h-[26rem] w-80 lg:flex" />}
 
       <MapLegend isAggregated={mapResponse?.is_aggregated ?? true} hasUnusual={!!unusualGeoJson} />
     </div>
