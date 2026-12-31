@@ -35,7 +35,17 @@ const initials = (name: string) => {
 const Avatar = ({ name, tab, image }: { name: string; tab: Tab; image?: string }) => (
   <span className="relative inline-flex size-8 shrink-0 items-center justify-center overflow-hidden rounded-full bg-raised text-[0.6875rem] font-medium text-ink-2">
     {tab === 'people' ? initials(name) : tab === 'organizations' ? <Building2 size={14} /> : <MapPin size={14} />}
-    {image && <img src={image} alt="" loading="lazy" className="absolute inset-0 size-full bg-raised object-cover object-top" />}
+    {image && (
+      <img
+        src={image}
+        alt=""
+        loading="lazy"
+        className="absolute inset-0 size-full bg-raised object-cover object-top"
+        onError={(event) => {
+          event.currentTarget.hidden = true; // fall back to the initials underneath
+        }}
+      />
+    )}
   </span>
 );
 

@@ -1,6 +1,6 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { useQuery } from '@tanstack/react-query';
-import { Calendar, ChevronDown, Globe, LayoutDashboard, Map as MapIcon, Moon, SlidersHorizontal, Sun, X } from 'lucide-react';
+import { Calendar, ChevronDown, LayoutDashboard, Map as MapIcon, Moon, SlidersHorizontal, Sun, X } from 'lucide-react';
 
 import { DateRangeSlider } from './components/ambient/DateRangeSlider';
 import { EventTrendChart } from './components/ambient/EventTrendChart';
@@ -19,6 +19,7 @@ import { MinimalEventMap } from './components/map/MinimalEventMap';
 import { IntelligencePanel } from './components/tables/IntelligencePanel';
 import { SystemControlPanel } from './components/tables/SystemControlPanel';
 import { TrendingNewsFeed } from './components/tables/TrendingNewsFeed';
+import { Logo } from './components/ui/Logo';
 import { Segmented } from './components/ui/Segmented';
 import { useDismiss } from './hooks/useDismiss';
 import { formatAgo, formatRange } from './lib/format';
@@ -175,10 +176,8 @@ function App() {
     <div className="flex h-dvh w-screen flex-col overflow-hidden bg-canvas text-ink">
       <header className="relative z-50 shrink-0 border-b border-line bg-panel">
         <div className="flex h-14 items-center gap-3 px-4 sm:gap-4 sm:px-5">
-          <div className="flex items-center gap-2.5">
-            <span className="flex size-7 items-center justify-center rounded-control bg-accent text-accent-ink">
-              <Globe size={17} />
-            </span>
+          <div className="flex items-center gap-2">
+            <Logo className="size-6.5" />
             <h1 className="text-base font-semibold tracking-[-0.01em]">GNIEM</h1>
           </div>
 
