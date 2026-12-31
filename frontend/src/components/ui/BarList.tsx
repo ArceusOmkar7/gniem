@@ -12,9 +12,9 @@ export type BarListItem = {
 export const BarList = ({ items, unit }: { items: BarListItem[]; unit: string }) => {
   const max = Math.max(1, ...items.map((item) => item.value));
   return (
-    <ol className="flex flex-1 flex-col justify-between gap-1 px-5 pt-1 pb-5">
+    <ol className="flex flex-col px-5 pb-4">
       {items.map((item) => (
-        <li key={item.key} className="flex items-center gap-3 py-1">
+        <li key={item.key} className="flex h-12 items-center gap-3">
           {item.leading}
           <div className="min-w-0 flex-1">
             <div className="flex items-baseline justify-between gap-3">

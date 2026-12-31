@@ -11,10 +11,10 @@ type PanelProps = {
 
 export const Panel = ({ title, note, actions, className = '', children }: PanelProps) => (
   <section className={`panel flex min-w-0 flex-col ${className}`}>
-    <header className="flex min-h-12 shrink-0 flex-wrap items-center justify-between gap-x-4 gap-y-2 px-5 pt-3 pb-2">
+    <header className="flex min-h-14 shrink-0 flex-wrap items-center justify-between gap-x-4 gap-y-2 px-5 py-2.5">
       <div className="flex min-w-0 items-baseline gap-2">
-        <h2 className="text-sm font-semibold text-ink">{title}</h2>
-        {note != null && <span className="text-xs text-ink-3">{note}</span>}
+        <h2 className="shrink-0 text-sm font-semibold text-ink">{title}</h2>
+        {note != null && <span className="truncate text-xs text-ink-3">{note}</span>}
       </div>
       {actions}
     </header>
@@ -40,7 +40,7 @@ export const PanelMessage = ({
 );
 
 export const SkeletonRows = ({ rows, className = 'h-9' }: { rows: number; className?: string }) => (
-  <div className="flex flex-col gap-2 px-5 pt-1 pb-5" aria-busy="true" aria-label="Loading">
+  <div className="flex flex-col gap-3 px-5 pt-1 pb-5" aria-busy="true" aria-label="Loading">
     {Array.from({ length: rows }, (_, i) => (
       <div key={i} className={`skeleton ${className}`} />
     ))}

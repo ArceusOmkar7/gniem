@@ -4,26 +4,27 @@
  */
 import { useEffect } from 'react';
 import { useQuery } from '@tanstack/react-query';
-import { ArrowDown, ArrowUp } from 'lucide-react';
 
 import { apiService } from '../../services/api';
 import { useStore } from '../../store/useStore';
+import { useUnusualActivity } from '../../hooks/useUnusualActivity';
 import { formatPercent, formatSigned } from '../../lib/format';
 import { threatSeverity } from '../../lib/severity';
-import type { AnomalyEntry, CountryDelta, ThreatCountryEntry } from '../../types';
+import type { CountryDelta, ThreatCountryEntry } from '../../types';
 import { CountryName } from '../ui/CountryName';
 import { Panel, PanelMessage, SkeletonRows } from '../ui/Panel';
+import { UnusualTag } from '../ui/UnusualTag';
 
 const ThreatRow = ({
   entry,
   delta,
-  anomaly,
+  unusual,
   selected,
   onClick,
 }: {
   entry: ThreatCountryEntry;
   delta?: CountryDelta;
-  anomaly?: AnomalyEntry;
+  unusual: boolean;
   selected: boolean;
   onClick: () => void;
 }) => {
@@ -41,27 +42,23 @@ const ThreatRow = ({
         type="button"
         onClick={onClick}
         aria-pressed={selected}
-        className={`flex w-full flex-col justify-center rounded-control px-3 py-2 text-left transition-colors duration-150 hover:bg-hover ${
-          selected ? 'bg-hover' : ''
-        }`}
+        className="row flex w-full flex-col justify-center px-3 py-2 text-left"
       >
         <span className="flex w-full items-baseline gap-2">
           <span className="flex min-w-0 text-ui font-medium text-ink">
             <CountryName display={entry.country_display} code={entry.country_code} />
           </span>
-          {anomaly?.is_anomaly && <span className="shrink-0 text-xs text-caution">Anomaly</span>}
-          <span className="ml-auto flex shrink-0 items-baseline gap-2 text-ui tabular-nums">
-            {change !== 0 && (
-              <span
-                className={`flex items-center gap-0.5 text-xs ${change > 0 ? 'text-conflict' : 'text-good'}`}
-                title={`Threat score ${change > 0 ? 'up' : 'down'} ${Math.abs(change)}`}
-              >
-                {change > 0 ? <ArrowUp size={11} /> : <ArrowDown size={11} />}
-                {Math.abs(change)}
+          {unusual && <UnusualTag />}
+          <span className="ml-auto grid shrink-0 grid-cols-[1.25rem_4.25rem_1.75rem] items-baseline text-right text-xs tabular-nums">
+            {change !== 0 ? (
+              <span className="text-ink-2" title={`${change > 0 ? 'Up' : 'Down'} ${Math.abs(change)} since the week before`}>
+                {formatSigned(change, 0)}
               </span>
+            ) : (
+              <span />
             )}
-            <span className={`text-xs ${severity.text}`}>{severity.label}</span>
-            <span className="w-6 text-right text-sm font-semibold text-ink">{entry.score}</span>
+            <span className={severity.text}>{severity.label}</span>
+            <span className="text-sm font-semibold text-ink">{entry.score}</span>
           </span>
         </span>
         <span className="mt-1.5 block h-1 w-full rounded-full bg-raised">
@@ -98,11 +95,7 @@ export const TopThreatCard = ({ className }: { className?: string }) => {
     staleTime: 3600_000,
     refetchInterval: 3600_000,
   });
-  const anomalyQuery = useQuery({
-    queryKey: ['anomalies'],
-    queryFn: () => apiService.getAnomalies(),
-    refetchInterval: 300_000,
-  });
+  const { codes: unusualCodes } = useUnusualActivity();
 
   const threats = threatQuery.data?.data;
   useEffect(() => {
@@ -115,7 +108,7 @@ export const TopThreatCard = ({ className }: { className?: string }) => {
   };
 
   return (
-    <Panel title="Highest threat" note="score out of 100" className={className}>
+    <Panel title="Highest threat" note="with 7-day change" className={className}>
       {threatQuery.isError ? (
         <PanelMessage title="Threat scores didn’t load" detail="They will retry within two minutes." />
       ) : !threats ? (
@@ -129,7 +122,7 @@ export const TopThreatCard = ({ className }: { className?: string }) => {
               key={entry.country_code}
               entry={entry}
               delta={deltasQuery.data?.data[entry.country_code]}
-              anomaly={anomalyQuery.data?.data[entry.country_code]}
+              unusual={unusualCodes.has(entry.country_code)}
               selected={selectedCountry === entry.country_code}
               onClick={() => openDossier(entry.country_code)}
             />

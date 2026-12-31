@@ -1,9 +1,7 @@
 import type { ReactNode } from 'react';
-import { useQuery } from '@tanstack/react-query';
 
-import { apiService } from '../../services/api';
-import { useStore } from '../../store/useStore';
-import { daysInRange, formatCompact, formatPercent } from '../../lib/format';
+import { usePreviousPulse, usePulse } from '../../hooks/usePulse';
+import { formatCompact, formatPercent, formatSigned } from '../../lib/format';
 import { CountryName } from '../ui/CountryName';
 
 const Kpi = ({
@@ -14,16 +12,16 @@ const Kpi = ({
 }: {
   label: string;
   value: ReactNode;
-  note?: string;
+  note?: ReactNode;
   loading: boolean;
 }) => (
-  <div className="min-w-0 bg-panel px-4 py-4 sm:px-5">
+  <div className="min-w-0 bg-panel px-5 py-4">
     <dt className="text-ui text-ink-2">{label}</dt>
     <dd className="mt-1">
       {loading ? (
         <div className="py-1"><div className="skeleton h-6 w-28" /></div>
       ) : (
-        <div className="text-base leading-8 @lg:text-[1.375rem] font-semibold tracking-[-0.015em] text-ink tabular-nums">
+        <div className="h-8 text-base leading-8 @lg:text-[1.375rem] font-semibold tracking-[-0.015em] text-ink tabular-nums">
           {value}
         </div>
       )}
@@ -32,20 +30,25 @@ const Kpi = ({
   </div>
 );
 
+const Change = ({ value, span }: { value: string; span: string }) => (
+  <>
+    <span className="font-medium text-ink-2 tabular-nums">{value}</span> vs {span}
+  </>
+);
+
 export const KpiStrip = ({ themeCategory }: { themeCategory: string | null }) => {
-  const { dateRange, dateWindowReady, eventRootCodes, geoFilter } = useStore();
-
-  const pulseQuery = useQuery({
-    queryKey: ['global-pulse', dateRange[0], dateRange[1], eventRootCodes, geoFilter, themeCategory],
-    queryFn: () => apiService.getGlobalPulse(dateRange[0], dateRange[1], eventRootCodes, geoFilter, themeCategory),
-    refetchInterval: 60_000,
-    enabled: dateWindowReady,
-  });
-
+  const pulseQuery = usePulse(themeCategory);
+  const { previous, days } = usePreviousPulse(themeCategory);
   const pulse = pulseQuery.data;
   const loading = !pulse && !pulseQuery.isError;
   const missing = '–';
-  const days = daysInRange(dateRange[0], dateRange[1]);
+  const span = days === 1 ? 'the day before' : days === 7 ? 'prior week' : `prior ${days} days`;
+  const eventChange =
+    pulse && previous?.total_events_today
+      ? (pulse.total_events_today - previous.total_events_today) / previous.total_events_today
+      : null;
+  const shareChange =
+    pulse && previous?.total_events_today ? (pulse.global_conflict_ratio - previous.global_conflict_ratio) * 100 : null;
 
   return (
     <dl className="grid grid-cols-2 gap-px overflow-hidden rounded-panel border border-line bg-line @4xl:grid-cols-4">
@@ -53,13 +56,17 @@ export const KpiStrip = ({ themeCategory }: { themeCategory: string | null }) =>
         label="Events"
         loading={loading}
         value={pulse ? pulse.total_events_today.toLocaleString() : missing}
-        note={pulse && `${Math.round(pulse.total_events_today / days).toLocaleString()} per day on average`}
+        note={
+          eventChange != null ? <Change value={`${formatSigned(eventChange * 100)}%`} span={span} /> : 'In the selected range'
+        }
       />
       <Kpi
         label="Conflict share"
         loading={loading}
         value={pulse?.global_conflict_ratio != null ? formatPercent(pulse.global_conflict_ratio) : missing}
-        note="Verbal or material conflict"
+        note={
+          shareChange != null ? <Change value={`${formatSigned(shareChange)} pts`} span={span} /> : 'Verbal or material conflict'
+        }
       />
       <Kpi
         label="Most active"

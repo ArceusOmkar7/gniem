@@ -95,3 +95,47 @@ export function daysInRange(start: string, end: string): number {
   const to = toDate(end);
   return from && to ? Math.round((to.getTime() - from.getTime()) / 86_400_000) + 1 : 1;
 }
+
+/** Shifts an ISO date by whole days. */
+export function shiftDate(value: string, days: number): string {
+  const d = toDate(value);
+  if (!d) return value;
+  d.setDate(d.getDate() + days);
+  return [d.getFullYear(), String(d.getMonth() + 1).padStart(2, '0'), String(d.getDate()).padStart(2, '0')].join('-');
+}
+
+const MINOR_WORDS = new Set(
+  'a an and as at but by for from in into near nor of off on or over per the to up via with'.split(' ')
+);
+
+/**
+ * GDELT stores article URLs but no headlines. Most news URLs carry one in their
+ * slug: ".../2026/12/aid-convoy-reaches-el-fasher-1184" -> "Aid Convoy Reaches El Fasher".
+ * Returns null when no segment reads like a sentence.
+ */
+export function headlineFromUrl(url: string | undefined): string | null {
+  if (!url) return null;
+  let path: string;
+  try {
+    path = decodeURIComponent(new URL(url).pathname);
+  } catch {
+    return null;
+  }
+  const best = path
+    .split('/')
+    .map((segment) =>
+      segment
+        .replace(/\.\w{2,5}$/, '')
+        .split(/[-_+]/)
+        .filter((word) => /^\p{L}[\p{L}\p{M}'’]*$|^\d{1,3}$/u.test(word))
+    )
+    .reduce((longest, words) => (words.length > longest.length ? words : longest), [] as string[]);
+  while (best.length && /^\d+$/.test(best[best.length - 1])) best.pop();
+  if (best.length < 4) return null;
+  // Slugs lose capitals. Headline case is the honest way to get names right again.
+  return best
+    .map((word, i) =>
+      i > 0 && i < best.length - 1 && MINOR_WORDS.has(word) ? word : word.charAt(0).toUpperCase() + word.slice(1)
+    )
+    .join(' ');
+}

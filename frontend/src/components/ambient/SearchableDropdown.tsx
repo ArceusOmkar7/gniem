@@ -39,7 +39,7 @@ export const SearchableDropdown = ({
   const [open, setOpen] = useState(false);
   const [query, setQuery] = useState('');
   const [activeIndex, setActiveIndex] = useState(0);
-  const [alignRight, setAlignRight] = useState(false);
+  const [position, setPosition] = useState({ top: 0, left: 0 });
   const wrapperRef = useRef<HTMLDivElement>(null);
   const triggerRef = useRef<HTMLButtonElement>(null);
   const listRef = useRef<HTMLDivElement>(null);
@@ -70,8 +70,10 @@ export const SearchableDropdown = ({
   const toggle = () => {
     if (open) return close();
     setActiveIndex(Math.max(0, options.findIndex((opt) => opt.value === value)));
-    const left = triggerRef.current?.getBoundingClientRect().left ?? 0;
-    setAlignRight(left + MENU_WIDTH > window.innerWidth - 8);
+    const rect = triggerRef.current?.getBoundingClientRect();
+    if (rect) {
+      setPosition({ top: rect.bottom + 6, left: Math.max(8, Math.min(rect.left, window.innerWidth - MENU_WIDTH - 8)) });
+    }
     setOpen(true);
   };
 
@@ -115,9 +117,9 @@ export const SearchableDropdown = ({
       </button>
 
       {open && (
-        <div className={`absolute top-full z-50 mt-1.5 w-64 animate-pop rounded-panel border border-line-strong bg-panel shadow-pop ${
-            alignRight ? 'right-0' : 'left-0'
-          }`}>
+        <div // Fixed, so the scrolling filter row on phones can't clip it.
+          style={position}
+          className="fixed z-50 w-64 animate-pop rounded-panel border border-line-strong bg-panel shadow-pop">
           {searchable && (
             <div className="flex items-center gap-2 border-b border-line px-3">
               <Search size={14} className="shrink-0 text-ink-3" />
@@ -150,7 +152,7 @@ export const SearchableDropdown = ({
                   aria-selected={isSelected}
                   onClick={() => choose(option)}
                   onPointerMove={() => setActiveIndex(index)}
-                  className={`flex w-full items-center gap-2 rounded-control px-2.5 py-1.5 text-left text-ui ${
+                  className={`flex w-full items-center gap-2 rounded-control px-2.5 py-1.5 text-left text-ui pointer-coarse:py-3 ${
                     index === activeIndex ? 'bg-raised text-ink' : 'text-ink-2'
                   }`}
                 >

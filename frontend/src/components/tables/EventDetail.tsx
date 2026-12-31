@@ -4,7 +4,7 @@ import { ArrowUpRight, Sparkles } from 'lucide-react';
 
 import { apiService } from '../../services/api';
 import { useStore } from '../../store/useStore';
-import { ACTOR_TYPE_LABELS, QUAD_CLASS_LABELS, cleanGkgTheme } from '../../lib/gdelt-lookups';
+import { QUAD_CLASS_LABELS, actorText, cleanGkgTheme } from '../../lib/gdelt-lookups';
 import { formatName, formatPercent, formatSigned, hostname } from '../../lib/format';
 import { goldsteinLabel, signText, toneLabel } from '../../lib/severity';
 import type { Event, EventAnalysis } from '../../types';
@@ -20,11 +20,6 @@ const Fact = ({ label, children }: { label: string; children: ReactNode }) => (
     <dd className="min-w-0 text-right text-ink">{children}</dd>
   </div>
 );
-
-const actorText = (country?: string, typeCode?: string, type?: string) => {
-  const role = typeCode ? ACTOR_TYPE_LABELS[typeCode] ?? typeCode : type;
-  return [country, role].filter(Boolean).join(', ') || null;
-};
 
 export const EventDetail = ({ event }: { event: Event }) => {
   const quad = event.quad_class != null ? QUAD_CLASS_LABELS[event.quad_class] : undefined;
@@ -88,6 +83,9 @@ export const EventDetail = ({ event }: { event: Event }) => {
             ) : (
               <span className="text-ink-3">Unavailable</span>
             )}
+          </Fact>
+          <Fact label="Event ID">
+            <span className="font-mono text-xs">{event.global_event_id}</span>
           </Fact>
           <Fact label="CAMEO root code">
             <span className="font-mono text-xs">{event.event_root_code ?? '–'}</span>

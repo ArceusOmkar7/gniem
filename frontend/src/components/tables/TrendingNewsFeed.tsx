@@ -1,18 +1,19 @@
-import { useMemo } from 'react';
+import { useMemo, useState } from 'react';
+import type { ReactNode } from 'react';
 import { useQuery } from '@tanstack/react-query';
-import { ExternalLink } from 'lucide-react';
+import { ArrowDown, ArrowUp, ExternalLink } from 'lucide-react';
 
 import { apiService } from '../../services/api';
 import { useStore } from '../../store/useStore';
 import { useCountries } from '../../hooks/useCountries';
-import { formatDay, formatSigned, hostname } from '../../lib/format';
-import { CAMEO_ROOT_LABELS, cleanGkgTheme } from '../../lib/gdelt-lookups';
-import { signText } from '../../lib/severity';
+import { formatDay, formatSigned, headlineFromUrl, hostname } from '../../lib/format';
+import { eventLabel } from '../../lib/gdelt-lookups';
 import type { Event } from '../../types';
 import { CountryName } from '../ui/CountryName';
 import { Panel, PanelMessage, SkeletonRows } from '../ui/Panel';
 
 const LIMIT = 50;
+const PREVIEW = 8;
 const POPULAR_MENTIONS = 10;
 
 type TrendingNewsFeedProps = {
@@ -21,13 +22,21 @@ type TrendingNewsFeedProps = {
   themeCategory: string | null;
 };
 
-const describe = (event: Event) =>
-  (event.event_root_code && CAMEO_ROOT_LABELS[event.event_root_code]) ||
-  (event.themes?.[0] ? cleanGkgTheme(event.themes[0]) : 'Event');
+type SortKey = 'sql_date' | 'num_mentions' | 'goldstein_scale' | 'avg_tone';
+type Sort = { key: SortKey; descending: boolean };
+
+/** Shared by the header and the rows, so columns always line up. */
+const GRID =
+  'grid grid-cols-[minmax(0,1fr)_auto] items-center gap-x-5 px-5 @3xl:grid-cols-[minmax(0,1fr)_10rem_3.5rem_4.75rem_4.75rem_3rem_2rem]';
+
+const sortValue = (event: Event, key: SortKey) =>
+  key === 'sql_date' ? Number(String(event.sql_date).replace(/\D/g, '')) : Number(event[key] ?? 0);
 
 export const TrendingNewsFeed = ({ category, categoryLabel, themeCategory }: TrendingNewsFeedProps) => {
   const { dateRange, eventRootCodes, geoFilter, selectedEventId, setSelectedEvent } = useStore();
   const { nameOf } = useCountries();
+  const [sort, setSort] = useState<Sort>({ key: 'num_mentions', descending: true });
+  const [expanded, setExpanded] = useState(false);
   const onlyPopular = category === 'POPULAR' || themeCategory === 'POPULAR_NEWS';
 
   const { data, isLoading, error } = useQuery({
@@ -39,62 +48,80 @@ export const TrendingNewsFeed = ({ category, categoryLabel, themeCategory }: Tre
 
   const events = useMemo<Event[]>(() => {
     const all: Event[] = data?.data ?? [];
-    if (!onlyPopular) return all;
-    return all
-      .filter((event) => Number(event.num_mentions ?? 0) > POPULAR_MENTIONS)
-      .sort((a, b) => Number(b.num_mentions ?? 0) - Number(a.num_mentions ?? 0));
-  }, [data, onlyPopular]);
+    const shown = onlyPopular ? all.filter((event) => Number(event.num_mentions ?? 0) > POPULAR_MENTIONS) : [...all];
+    const direction = sort.descending ? -1 : 1;
+    return shown.sort((a, b) => direction * (sortValue(a, sort.key) - sortValue(b, sort.key)));
+  }, [data, onlyPopular, sort]);
+
+  const visible = expanded ? events : events.slice(0, PREVIEW);
+
+  const heading = (key: SortKey, label: string, className = 'justify-end') => {
+    const active = sort.key === key;
+    const Arrow = sort.descending ? ArrowDown : ArrowUp;
+    return (
+      <button
+        type="button"
+        onClick={() => setSort({ key, descending: active ? !sort.descending : true })}
+        className={`flex items-center gap-1 hover:text-ink ${className} ${active ? 'font-medium text-ink' : ''}`}
+        aria-label={`Sort by ${label.toLowerCase()}${active ? (sort.descending ? ', highest first' : ', lowest first') : ''}`}
+      >
+        {active && <Arrow size={12} />}
+        {label}
+      </button>
+    );
+  };
+
+  const cell = (content: ReactNode, className: string) => (
+    <span className={`hidden tabular-nums @3xl:block ${className}`}>{content}</span>
+  );
 
   return (
-    <Panel title={`${categoryLabel} events`} note={events.length > 0 ? `${events.length} shown` : undefined}>
+    <Panel title={`${categoryLabel} events`} note={events.length > 0 ? `${events.length} latest` : undefined}>
       {isLoading ? (
-        <SkeletonRows rows={6} className="h-12" />
+        <SkeletonRows rows={6} className="h-11" />
       ) : error ? (
         <PanelMessage title="Events didn’t load" detail="Change a filter or reload to try again." />
       ) : events.length === 0 ? (
         <PanelMessage title="No events match these filters" detail="Widen the date range or clear a filter." />
       ) : (
-        <div className="@container max-h-[30rem] scroll-fade overflow-y-auto pb-8">
-          <div className="sticky top-0 z-10 hidden items-center gap-4 border-b border-line bg-panel px-5 py-2 text-xs text-ink-3 @3xl:flex">
-            <span className="flex-1">Event</span>
-            <span className="w-44">Source</span>
-            <span className="w-14">Date</span>
-            <span className="w-18 text-right">Mentions</span>
-            <span className="w-18 text-right">Goldstein</span>
-            <span className="w-12 text-right">Tone</span>
-            <span className="w-8" />
+        <div className="@container">
+          <div className={`${GRID} hidden border-b border-line pb-2 text-xs text-ink-3 @3xl:grid`}>
+            <span>Event</span>
+            <span>Source</span>
+            {heading('sql_date', 'Date', 'justify-start')}
+            {heading('num_mentions', 'Mentions')}
+            {heading('goldstein_scale', 'Goldstein')}
+            {heading('avg_tone', 'Tone')}
+            <span />
           </div>
           <ul className="divide-y divide-line">
-            {events.map((event) => (
+            {visible.map((event) => (
               <li
                 key={event.global_event_id}
-                className={`relative flex flex-wrap items-center gap-x-4 gap-y-1 px-5 py-2.5 text-ui transition-colors duration-150 hover:bg-hover @3xl:flex-nowrap ${
-                  selectedEventId === event.global_event_id ? 'bg-hover' : ''
+                className={`${GRID} relative h-14 text-ui transition-colors duration-150 ${
+                  selectedEventId === event.global_event_id ? 'bg-accent-soft' : 'hover:bg-hover'
                 }`}
               >
-                <div className="min-w-0 flex-1 basis-60">
+                <div className="min-w-0">
                   {/* The button stretches over the row; the source link sits above it. */}
                   <button
                     type="button"
                     onClick={() => setSelectedEvent(event)}
                     className="block max-w-full truncate text-left font-medium text-ink before:absolute before:inset-0"
                   >
-                    {describe(event)}
+                    {headlineFromUrl(event.source_url) ?? eventLabel(event)}
                   </button>
-                  <span className="flex text-xs text-ink-2">
+                  <span className="flex gap-1 text-xs text-ink-3">
+                    <span className="shrink-0">{eventLabel(event)},</span>
                     <CountryName display={nameOf(event.action_geo_country_code)} />
                   </span>
                 </div>
-                <span className="w-44 truncate text-ink-2">{hostname(event.source_url)}</span>
-                <span className="w-14 text-ink-2 tabular-nums">{formatDay(event.sql_date)}</span>
-                <span className="w-18 text-right text-ink tabular-nums">{event.num_mentions.toLocaleString()}</span>
-                <span className={`w-18 text-right tabular-nums ${signText(event.goldstein_scale)}`}>
-                  {event.goldstein_scale != null ? formatSigned(event.goldstein_scale) : '–'}
-                </span>
-                <span className="w-12 text-right text-ink-2 tabular-nums">
-                  {event.avg_tone != null ? formatSigned(event.avg_tone) : '–'}
-                </span>
-                <span className="w-8">
+                {cell(hostname(event.source_url), 'truncate text-ink-2')}
+                {cell(formatDay(event.sql_date), 'text-ink-2')}
+                {cell(event.num_mentions.toLocaleString(), 'text-right text-ink')}
+                {cell(event.goldstein_scale != null ? formatSigned(event.goldstein_scale) : '–', 'text-right text-ink-2')}
+                {cell(event.avg_tone != null ? formatSigned(event.avg_tone) : '–', 'text-right text-ink-2')}
+                <span className="flex justify-end">
                   {event.source_url && (
                     <a
                       href={event.source_url}
@@ -111,6 +138,17 @@ export const TrendingNewsFeed = ({ category, categoryLabel, themeCategory }: Tre
               </li>
             ))}
           </ul>
+          {events.length > PREVIEW && (
+            <div className="border-t border-line px-2 py-1.5">
+              <button
+                type="button"
+                onClick={() => setExpanded((value) => !value)}
+                className="row w-full px-3 py-1.5 text-left text-ui font-medium text-ink-2 hover:text-ink"
+              >
+                {expanded ? `Show top ${PREVIEW}` : `Show all ${events.length}`}
+              </button>
+            </div>
+          )}
         </div>
       )}
     </Panel>

@@ -1,22 +1,10 @@
 /** Status bar under the full map: the headline numbers the dashboard shows up top. */
-import { useQuery } from '@tanstack/react-query';
-
-import { apiService } from '../../services/api';
-import { useStore } from '../../store/useStore';
+import { usePulse } from '../../hooks/usePulse';
 import { formatPercent, formatSigned } from '../../lib/format';
 import { toneLabel } from '../../lib/severity';
 
 export const GlobalStatsTicker = ({ themeCategory }: { themeCategory: string | null }) => {
-  const { dateRange, dateWindowReady, eventRootCodes, geoFilter } = useStore();
-
-  const { data, isError } = useQuery({
-    queryKey: ['global-pulse', dateRange[0], dateRange[1], eventRootCodes, geoFilter, themeCategory],
-    queryFn: () => apiService.getGlobalPulse(dateRange[0], dateRange[1], eventRootCodes, geoFilter, themeCategory),
-    enabled: dateWindowReady,
-    staleTime: 60_000,
-    refetchInterval: 60_000,
-    retry: 1,
-  });
+  const { data, isError } = usePulse(themeCategory);
 
   const items = data
     ? [

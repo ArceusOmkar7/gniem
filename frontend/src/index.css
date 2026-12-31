@@ -32,7 +32,7 @@
   /* Text */
   --color-ink: #e9ecee;
   --color-ink-2: #adb5bd;
-  --color-ink-3: #87919b;
+  --color-ink-3: #97a1ab;
 
   /* Interaction */
   --color-accent: #72bcd4;
@@ -80,7 +80,7 @@
 
   --color-ink: #181d21;
   --color-ink-2: #48525b;
-  --color-ink-3: #656f79;
+  --color-ink-3: #5f6972;
 
   --color-accent: #17708f;
   --color-accent-ink: #ffffff;
@@ -125,23 +125,27 @@
 
 /* The one button/control shape used for everything that is not a text link. */
 @utility control {
-  @apply inline-flex h-8 items-center gap-2 rounded-control border border-line bg-panel px-3 text-ui font-medium text-ink-2 transition-colors duration-150;
+  @apply inline-flex h-8 shrink-0 items-center gap-2 whitespace-nowrap rounded-control border border-line bg-panel px-3 pointer-coarse:h-11 text-ui font-medium text-ink-2 transition-colors duration-150;
   &:hover:not(:disabled) { @apply border-line-strong text-ink; }
   &[aria-expanded="true"] { @apply border-accent text-ink; }
   &:disabled { @apply cursor-not-allowed opacity-50; }
 }
 
 @utility icon-button {
-  @apply inline-flex size-8 shrink-0 items-center justify-center rounded-control text-ink-3 transition-colors duration-150 hover:bg-raised hover:text-ink;
+  @apply inline-flex size-8 pointer-coarse:size-11 shrink-0 items-center justify-center rounded-control text-ink-3 transition-colors duration-150 hover:bg-raised hover:text-ink;
+}
+
+/* Selectable list rows. The selected one gets a tint and a full outline. */
+@utility row {
+  @apply rounded-control transition-colors duration-150 hover:bg-hover;
+  &[aria-pressed="true"] {
+    @apply bg-accent-soft;
+    box-shadow: inset 0 0 0 1px color-mix(in oklab, var(--color-accent) 45%, transparent);
+  }
 }
 
 @utility skeleton {
   @apply animate-pulse rounded-control bg-raised;
-}
-
-/* Softens the cut at the bottom of a scrolling list. Pair with bottom padding. */
-@utility scroll-fade {
-  mask-image: linear-gradient(to bottom, black calc(100% - 2rem), transparent);
 }
 
 /* Date range: two overlaid inputs. The track ignores the pointer so that each
@@ -187,6 +191,9 @@
 }
 .mapboxgl-ctrl-group button + button { border-top-color: var(--color-line) !important; }
 .mapboxgl-ctrl-group button:hover { background-color: var(--color-raised) !important; }
+@media (pointer: coarse) {
+  .mapboxgl-ctrl-group button { width: 44px !important; height: 44px !important; }
+}
 [data-theme="dark"] .mapboxgl-ctrl-group .mapboxgl-ctrl-icon { filter: invert(0.75); }
 .mapboxgl-ctrl.mapboxgl-ctrl-attrib {
   background: color-mix(in oklab, var(--color-panel) 80%, transparent) !important;

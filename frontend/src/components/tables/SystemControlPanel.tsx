@@ -1,6 +1,6 @@
 import type { ReactNode } from 'react';
 import { useQuery } from '@tanstack/react-query';
-import { RefreshCcw } from 'lucide-react';
+import { ChevronDown, RefreshCcw } from 'lucide-react';
 
 import { apiService } from '../../services/api';
 import { useStore } from '../../store/useStore';
@@ -34,11 +34,12 @@ const Row = ({ label, children }: { label: string; children: ReactNode }) => (
 );
 
 const IntervalSelect = ({ id, value, onChange }: { id: string; value: number; onChange: (v: number) => void }) => (
+  <span className="relative inline-flex">
   <select
     id={id}
     value={value}
     onChange={(event) => onChange(Number(event.target.value))}
-    className="h-8 rounded-control border border-line bg-panel px-2 text-ui text-ink hover:border-line-strong"
+    className="h-8 appearance-none rounded-control border border-line bg-panel pr-8 pl-3 text-ui font-medium text-ink transition-colors duration-150 hover:border-line-strong"
   >
     {INTERVALS.map((seconds) => (
       <option key={seconds} value={seconds}>
@@ -46,6 +47,8 @@ const IntervalSelect = ({ id, value, onChange }: { id: string; value: number; on
       </option>
     ))}
   </select>
+  <ChevronDown size={14} className="pointer-events-none absolute top-1/2 right-2.5 -translate-y-1/2 text-ink-3" />
+  </span>
 );
 
 export const SystemControlPanel = () => {

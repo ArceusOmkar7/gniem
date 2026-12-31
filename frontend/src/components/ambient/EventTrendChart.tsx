@@ -45,6 +45,8 @@ export const EventTrendChart = ({
     staleTime: 60_000,
   });
 
+  const showDots = (data?.data.length ?? 0) <= 31;
+
   return (
     <Panel
       title="Event volume"
@@ -85,13 +87,13 @@ export const EventTrendChart = ({
               {SERIES.map((s) => (
                 <Area
                   key={s.key}
-                  type="monotone"
+                  type="linear"
                   dataKey={s.key}
                   stroke={s.color}
                   strokeWidth={1.75}
                   fill={s.color}
                   fillOpacity={0.1}
-                  dot={false}
+                  dot={showDots ? { r: 2.5, fill: s.color, strokeWidth: 0, fillOpacity: 1 } : false}
                   activeDot={{ r: 3.5, fill: s.color, stroke: 'var(--color-panel)', strokeWidth: 2 }}
                   isAnimationActive={false}
                 />

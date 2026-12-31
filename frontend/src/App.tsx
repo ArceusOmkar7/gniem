@@ -178,7 +178,7 @@ function App() {
         <div className="flex h-14 items-center gap-3 px-4 sm:gap-4 sm:px-5">
           <div className="flex items-center gap-2">
             <Logo className="size-6.5" />
-            <h1 className="text-base font-semibold tracking-[-0.01em]">GNIEM</h1>
+            <h1 className="text-base font-semibold tracking-[-0.01em] max-[430px]:sr-only">GNIEM</h1>
           </div>
 
           <Segmented
@@ -192,9 +192,11 @@ function App() {
           />
 
           <div className="ml-auto flex items-center gap-1.5">
-            <span className="mr-2 hidden items-center gap-2 text-xs text-ink-3 md:flex">
+            <span className="flex items-center gap-2 text-xs text-ink-3 sm:mr-2">
               <span className={`size-1.5 rounded-full ${healthQuery.isError ? 'bg-conflict' : 'bg-good'}`} />
-              {healthQuery.isError ? 'Server offline' : lastSync ? `Synced ${formatAgo(lastSync)}` : 'Connecting'}
+              <span className="max-sm:sr-only">
+                {healthQuery.isError ? 'Server offline' : lastSync ? `Synced ${formatAgo(lastSync)}` : 'Connecting'}
+              </span>
             </span>
             <button
               type="button"
@@ -217,8 +219,8 @@ function App() {
           </div>
         </div>
 
-        <div className="flex flex-wrap items-center gap-2 border-t border-line px-4 py-2 sm:px-5">
-          <div className="relative" ref={datePopoverRef}>
+        <div className="flex items-center gap-2 overflow-x-auto border-t border-line px-4 py-2 [scrollbar-width:none] sm:flex-wrap sm:overflow-visible sm:px-5">
+          <div className="relative shrink-0" ref={datePopoverRef}>
             <button
               type="button"
               onClick={() => setShowDateSlider((open) => !open)}
@@ -234,7 +236,7 @@ function App() {
               <div
                 role="dialog"
                 aria-label="Date range"
-                className="absolute top-full left-0 z-50 mt-1.5 w-[min(26rem,calc(100vw-2.5rem))] animate-pop rounded-panel border border-line-strong bg-panel shadow-pop"
+                className="fixed left-4 z-50 mt-1.5 w-[min(26rem,calc(100vw-2rem))] sm:left-5 animate-pop rounded-panel border border-line-strong bg-panel shadow-pop"
               >
                 <DateRangeSlider />
               </div>
@@ -262,7 +264,7 @@ function App() {
             <button
               type="button"
               onClick={clearFilters}
-              className="inline-flex h-8 items-center gap-1.5 rounded-control px-2 text-ui text-ink-2 hover:text-ink"
+              className="inline-flex h-8 shrink-0 items-center gap-1.5 rounded-control px-2 text-ui whitespace-nowrap text-ink-2 hover:text-ink pointer-coarse:h-11"
             >
               <X size={14} />
               Clear filters
@@ -290,7 +292,7 @@ function App() {
                   <TopThreatCard className="@4xl:col-span-4 @4xl:h-[29rem]" />
 
                   <EventTrendChart themeCategory={activeThemeCategory} className="@4xl:col-span-8" />
-                  <SentimentPanel themeCategory={activeThemeCategory} className="@4xl:col-span-4" />
+                  <SpikeAlertsCard className="@4xl:col-span-4" />
 
                   {activeCategory !== 'ALL' && (
                     <div className="min-w-0 @4xl:col-span-12">
@@ -308,8 +310,7 @@ function App() {
                   <div className="@container min-w-0 @4xl:col-span-8">
                     <LiveNewsWall />
                   </div>
-                  {/* Scrolls inside whatever height the player sets. */}
-                  <SpikeAlertsCard className="h-96 @4xl:col-span-4 @4xl:h-0 @4xl:min-h-full" />
+                  <SentimentPanel themeCategory={activeThemeCategory} className="@4xl:col-span-4" />
                 </div>
               </div>
             </div>

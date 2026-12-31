@@ -1,18 +1,20 @@
 import React, { useState, useMemo, useRef, useCallback } from 'react';
-import { Activity, CircleDot } from 'lucide-react';
+import { Activity, CircleDot, Globe, Map as MapIcon } from 'lucide-react';
 import Map, { Layer, NavigationControl, Source } from 'react-map-gl/mapbox';
 import type { MapRef, MapMouseEvent } from 'react-map-gl/mapbox';
 import type { Feature, FeatureCollection, Point } from 'geojson';
 import { useQuery } from '@tanstack/react-query';
 import { useStore } from '../../store/useStore';
 import { apiService } from '../../services/api';
+import { useUnusualActivity } from '../../hooks/useUnusualActivity';
 import type { MapAggregation, Event } from '../../types';
 import {
   eventCirclePaint,
   heatmapPaint,
   mapPalette,
-  ringPaint,
+  popularPaint,
   tuneBasemap,
+  unusualPaint,
   volumeCirclePaint,
 } from '../../lib/mapStyle';
 import { Segmented } from '../ui/Segmented';
@@ -33,6 +35,8 @@ const MAPBOX_ACCESS_TOKEN = import.meta.env.VITE_MAPBOX_ACCESS_TOKEN;
 const HAS_MAPBOX_TOKEN =
   typeof MAPBOX_ACCESS_TOKEN === 'string' && MAPBOX_ACCESS_TOKEN.trim().length > 0;
 const DETAIL_ZOOM_THRESHOLD = 9;
+/** Data sits under Mapbox's labels, so place names stay readable. */
+const FIRST_LABEL_LAYER = 'road-label-simple';
 
 // ── Snap helpers ──────────────────────────────────────────────────────────────
 // Round zoom to 1 decimal place. At low zoom (aggregated) this means the query
@@ -80,6 +84,7 @@ export const GlobalEventMap: React.FC<{ themeCategory?: string | null }> = ({ th
   } = useStore();
 
   const mapRef = useRef<MapRef>(null);
+  const [projection, setProjection] = useState<'globe' | 'mercator'>('globe');
   const [mapBBox, setMapBBox] = useState({ n: 90, s: -90, e: 180, w: -180 });
 
   const updateBBox = useCallback(() => {
@@ -124,11 +129,7 @@ export const GlobalEventMap: React.FC<{ themeCategory?: string | null }> = ({ th
     placeholderData: (prev) => prev,  // keep showing last result while new one loads
   });
 
-  const anomalyQuery = useQuery({
-    queryKey: ['anomalies'],
-    queryFn: () => apiService.getAnomalies(),
-    refetchInterval: 300_000,
-  });
+  const { codes: unusualCodes } = useUnusualActivity();
 
   // --- Low-zoom overlay: fetch detailed events even when map is aggregated ---
   const popularOverlayQuery = useQuery({
@@ -155,32 +156,26 @@ export const GlobalEventMap: React.FC<{ themeCategory?: string | null }> = ({ th
     placeholderData: (prev) => prev,
   });
 
-  const anomalyGeoJson = useMemo<PointCollection | null>(() => {
-    if (!anomalyQuery.data?.data || !mapResponse?.is_aggregated) return null;
-    const anomalies = anomalyQuery.data.data;
-    const aggData = mapResponse.data as MapAggregation[];
-    
-    // One marker per flagged country, on its busiest area.
+  // One marker per unusual country, on its busiest area.
+  const unusualGeoJson = useMemo<PointCollection | null>(() => {
+    if (!mapResponse?.is_aggregated || unusualCodes.size === 0) return null;
     const busiest = new globalThis.Map<string, MapAggregation>();
-    for (const area of aggData) {
+    for (const area of mapResponse.data as MapAggregation[]) {
       const code = area.country_code;
-      if (!code || !anomalies[code]?.is_anomaly) continue;
+      if (!code || !unusualCodes.has(code)) continue;
       const best = busiest.get(code);
       if (!best || area.intensity > best.intensity) busiest.set(code, area);
     }
-    const anomalousFeatures = [...busiest.values()].map((d): Feature<Point> => ({
-      type: 'Feature',
-      geometry: { type: 'Point', coordinates: [d.lon, d.lat] },
-      properties: { country_code: d.country_code, reason: anomalies[d.country_code!].reason },
-    }));
-
-    if (anomalousFeatures.length === 0) return null;
-
+    if (busiest.size === 0) return null;
     return {
       type: 'FeatureCollection',
-      features: anomalousFeatures,
+      features: [...busiest.values()].map((area) => ({
+        type: 'Feature',
+        geometry: { type: 'Point', coordinates: [area.lon, area.lat] },
+        properties: { country_code: area.country_code },
+      })),
     };
-  }, [anomalyQuery.data, mapResponse]);
+  }, [unusualCodes, mapResponse]);
 
   const aggregatedGeoJson = useMemo<PointCollection | null>(() => {
     if (!mapResponse?.is_aggregated || mapResponse.count === 0) return null;
@@ -303,7 +298,8 @@ export const GlobalEventMap: React.FC<{ themeCategory?: string | null }> = ({ th
         setSelectedCountry(props.country_code); // then set country
       }
 
-      const nextZoom = Math.max(viewState.zoom + 2, DETAIL_ZOOM_THRESHOLD + 0.2);
+      // A cluster opens up a couple of levels; a single area goes straight to its events.
+      const nextZoom = props.cluster ? viewState.zoom + 2 : Math.max(viewState.zoom + 2, DETAIL_ZOOM_THRESHOLD + 0.2);
       setViewState({
         ...viewState,
         longitude,
@@ -316,7 +312,7 @@ export const GlobalEventMap: React.FC<{ themeCategory?: string | null }> = ({ th
 
   const tuneStyle = () => {
     const map = mapRef.current?.getMap();
-    if (map?.isStyleLoaded()) tuneBasemap(map, isDarkTheme);
+    if (map) tuneBasemap(map, isDarkTheme);
   };
 
   if (!HAS_MAPBOX_TOKEN) return <MapUnavailable />;
@@ -344,6 +340,7 @@ export const GlobalEventMap: React.FC<{ themeCategory?: string | null }> = ({ th
         interactiveLayerIds={['agg-circle-layer', 'events-layer', 'popular-layer']}
         mapboxAccessToken={MAPBOX_ACCESS_TOKEN}
         mapStyle={palette.style}
+        projection={projection}
         logoPosition="bottom-right"
         style={{ width: '100%', height: '100%' }}
       >
@@ -354,21 +351,38 @@ export const GlobalEventMap: React.FC<{ themeCategory?: string | null }> = ({ th
             <Layer
               id="agg-heatmap-layer"
               type="heatmap"
+              beforeId={FIRST_LABEL_LAYER}
               layout={{ visibility: !showOnlyPopular && mapMode === 'heatmap' ? 'visible' : 'none' }}
               paint={heatmapPaint(isDarkTheme)}
             />
+          </Source>
+        )}
+
+        {/* The same areas, merged while zoomed out so neighbours don't pile up. */}
+        {aggregatedGeoJson && (
+          <Source
+            id="agg-points-source"
+            type="geojson"
+            data={aggregatedGeoJson}
+            cluster
+            clusterRadius={34}
+            clusterMaxZoom={7}
+            clusterProperties={{ total: ['+', ['get', 'intensity']] }}
+          >
             <Layer
               id="agg-circle-layer"
               type="circle"
-              layout={{ visibility: !showOnlyPopular && mapMode === 'clusters' ? 'visible' : 'none', 'circle-sort-key': ['-', ['get', 'intensity']] }}
+              beforeId={FIRST_LABEL_LAYER}
+              layout={{ visibility: !showOnlyPopular && mapMode === 'clusters' ? 'visible' : 'none' }}
               paint={volumeCirclePaint(isDarkTheme)}
             />
           </Source>
         )}
 
-        {anomalyGeoJson && (
-          <Source id="anomaly-source" type="geojson" data={anomalyGeoJson}>
-            <Layer id="anomaly-layer" type="circle" paint={ringPaint(palette.caution, 26, 9)} />
+        {unusualGeoJson && !showOnlyPopular && (
+          <Source id="unusual-source" type="geojson" data={unusualGeoJson}>
+            <Layer id="unusual-inner" type="circle" paint={unusualPaint(isDarkTheme, 'inner')} />
+            <Layer id="unusual-outer" type="circle" paint={unusualPaint(isDarkTheme, 'outer')} />
           </Source>
         )}
 
@@ -385,22 +399,32 @@ export const GlobalEventMap: React.FC<{ themeCategory?: string | null }> = ({ th
               id="popular-layer"
               type="circle"
               layout={{ visibility: showPopular ? 'visible' : 'none' }}
-              paint={ringPaint(palette.ink, 16, 4)}
+              paint={popularPaint(isDarkTheme)}
             />
           </Source>
         )}
       </Map>
 
-      <Segmented
-        label="Map style"
-        className="absolute top-5 left-5 z-10"
-        value={mapMode}
-        onChange={setMapMode}
-        options={[
-          { value: 'heatmap', label: 'Heatmap', icon: <Activity size={14} /> },
-          { value: 'clusters', label: 'Points', icon: <CircleDot size={14} /> },
-        ]}
-      />
+      <div className="absolute top-5 left-5 z-10 flex flex-wrap gap-2">
+        <Segmented
+          label="Map style"
+          value={mapMode}
+          onChange={setMapMode}
+          options={[
+            { value: 'heatmap', label: 'Heatmap', icon: <Activity size={14} /> },
+            { value: 'clusters', label: 'Points', icon: <CircleDot size={14} /> },
+          ]}
+        />
+        <Segmented
+          label="Projection"
+          value={projection}
+          onChange={setProjection}
+          options={[
+            { value: 'globe', label: 'Globe', icon: <Globe size={14} /> },
+            { value: 'mercator', label: 'Flat', icon: <MapIcon size={14} /> },
+          ]}
+        />
+      </div>
 
       {isError ? (
         <MapNotice>
@@ -410,11 +434,7 @@ export const GlobalEventMap: React.FC<{ themeCategory?: string | null }> = ({ th
         mapResponse?.count === 0 && !busy && <MapNotice>No events here. Zoom out or widen the date range.</MapNotice>
       )}
 
-      <MapLegend
-        isAggregated={mapResponse?.is_aggregated ?? true}
-        points={mapResponse?.count ?? 0}
-        hasAnomalies={!!anomalyGeoJson}
-      />
+      <MapLegend isAggregated={mapResponse?.is_aggregated ?? true} hasUnusual={!!unusualGeoJson} />
     </div>
   );
 };

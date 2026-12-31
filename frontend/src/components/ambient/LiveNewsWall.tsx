@@ -56,7 +56,7 @@ export const LiveNewsWall = ({ className }: { className?: string }) => {
         <PanelMessage title="Live channels didn’t load" detail="Reload the page to try again." />
       ) : (
         <div className="grid flex-1 gap-4 px-5 pt-1 pb-5 @3xl:grid-cols-[minmax(0,1fr)_17rem]">
-          <div className="relative aspect-video overflow-hidden rounded-control bg-canvas">
+          <div className="relative aspect-video overflow-hidden rounded-control bg-well">
             {!current.embed_url ? (
               <PanelMessage
                 title={`${current.name} isn’t live right now`}
@@ -89,31 +89,33 @@ export const LiveNewsWall = ({ className }: { className?: string }) => {
                     key={current.video_id}
                     src={`https://i.ytimg.com/vi/${current.video_id}/hqdefault.jpg`}
                     alt=""
-                    className="absolute inset-0 size-full object-cover opacity-40"
+                    className="absolute inset-0 size-full object-cover"
                     onError={(event) => {
                       event.currentTarget.hidden = true;
                     }}
                   />
                 )}
-                <span className="relative flex size-12 items-center justify-center rounded-full bg-accent text-accent-ink transition-transform duration-200 ease-out group-hover:scale-105">
+                {/* Dark in both themes, because it sits on a photo. */}
+                <span className="absolute inset-0 bg-[#101316]/60 transition-colors duration-200 group-hover:bg-[#101316]/50" />
+                <span className="relative flex size-12 items-center justify-center rounded-full bg-white text-[#101316] transition-transform duration-200 ease-out group-hover:scale-105">
                   <Play size={20} className="ml-0.5" fill="currentColor" />
                 </span>
-                <span className="relative text-ui font-medium text-ink">Watch {current.name}</span>
+                <span className="relative text-ui font-medium text-white">Watch {current.name}</span>
               </button>
             )}
           </div>
 
-          <ul className="flex flex-col gap-0.5">
+          <ul className="flex flex-col gap-1">
             {channels.map((channel, index) => {
               const active = channel.id === current.id;
               return (
-                <li key={`${channel.id}-${index}`} className="flex items-center gap-1">
+                <li key={`${channel.id}-${index}`} className="flex min-h-10 flex-1 items-center gap-1">
                   <button
                     type="button"
                     aria-pressed={active}
                     onClick={() => setSelectedId(channel.id)}
-                    className={`flex h-10 min-w-0 flex-1 items-center gap-3 rounded-control px-3 text-left text-ui transition-colors duration-150 ${
-                      active ? 'bg-raised font-medium text-ink' : 'text-ink-2 hover:bg-hover hover:text-ink'
+                    className={`row flex h-full min-w-0 flex-1 items-center gap-3 px-3 text-left text-ui ${
+                      active ? 'font-medium text-ink' : 'text-ink-2 hover:text-ink'
                     }`}
                   >
                     <span

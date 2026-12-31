@@ -1,4 +1,4 @@
-import { useCallback, useMemo, useRef, useState } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import Map, { Layer, NavigationControl, Source } from 'react-map-gl/mapbox';
 import type { MapRef, ViewState } from 'react-map-gl/mapbox';
 import type { FeatureCollection, Point } from 'geojson';
@@ -25,7 +25,7 @@ type MinimalEventMapProps = {
 };
 
 export const MinimalEventMap = ({ themeCategory, onExpand, className }: MinimalEventMapProps) => {
-  const { setViewState, dateRange, eventRootCodes, geoFilter, dateWindowReady, isDarkTheme } = useStore();
+  const { selectedCountry, setViewState, dateRange, eventRootCodes, geoFilter, dateWindowReady, isDarkTheme } = useStore();
   const mapRef = useRef<MapRef>(null);
   const movedView = useRef<ViewState | null>(null);
   const [viewport, setViewport] = useState({ n: 90, s: -90, e: 180, w: -180, zoom: 1 });
@@ -66,8 +66,36 @@ export const MinimalEventMap = ({ themeCategory, onExpand, className }: MinimalE
 
   const tuneStyle = () => {
     const map = mapRef.current?.getMap();
-    if (map?.isStyleLoaded()) tuneBasemap(map, isDarkTheme);
+    if (map) tuneBasemap(map, isDarkTheme);
   };
+
+  // Frame the selected country, or the whole world. A hand-moved map is left alone.
+  const focus = useMemo<[[number, number], [number, number]]>(() => {
+    const areas = ((data?.data ?? []) as MapAggregation[]).filter((d) => d.country_code === selectedCountry);
+    if (!selectedCountry || areas.length === 0) return WORLD_BOUNDS;
+    const lons = areas.map((d) => d.lon);
+    const lats = areas.map((d) => d.lat);
+    return [
+      [Math.min(...lons), Math.min(...lats)],
+      [Math.max(...lons), Math.max(...lats)],
+    ];
+  }, [data, selectedCountry]);
+
+  const frame = useCallback(
+    (animate: boolean) => {
+      if (movedView.current) return;
+      const isWorld = focus === WORLD_BOUNDS;
+      mapRef.current?.fitBounds(focus, { padding: isWorld ? 0 : 48, maxZoom: 3.4, duration: animate ? 700 : 0 });
+    },
+    [focus]
+  );
+
+  useEffect(() => {
+    movedView.current = null;
+  }, [selectedCountry]);
+  useEffect(() => {
+    frame(true);
+  }, [frame]);
 
   // Carry a panned or zoomed position over to the full map.
   const expand = () => {
@@ -95,14 +123,12 @@ export const MinimalEventMap = ({ themeCategory, onExpand, className }: MinimalE
               ref={mapRef}
               initialViewState={{ bounds: WORLD_BOUNDS }}
               projection="mercator"
+              renderWorldCopies={false}
               scrollZoom={false}
               dragRotate={false}
               touchPitch={false}
               onLoad={syncViewport}
-              onResize={() => {
-                // Keep the whole world in view when the side panel opens, unless it was moved by hand.
-                if (!movedView.current) mapRef.current?.fitBounds(WORLD_BOUNDS, { animate: false });
-              }}
+              onResize={() => requestAnimationFrame(() => frame(false))}
               onMoveEnd={(event) => {
                 // Mapbox also reports container resizes as moves; only count the user's own.
                 const cause = event.originalEvent;
@@ -116,13 +142,13 @@ export const MinimalEventMap = ({ themeCategory, onExpand, className }: MinimalE
             >
               <NavigationControl position="top-right" showCompass={false} />
               <Source id="minimal-source" type="geojson" data={geoJson}>
-                <Layer id="minimal-heat" type="heatmap" paint={heatmapPaint(isDarkTheme)} />
+                <Layer id="minimal-heat" type="heatmap" beforeId="road-label-simple" paint={heatmapPaint(isDarkTheme)} />
               </Source>
             </Map>
             <div className="pointer-events-none absolute top-3 left-3 flex items-center gap-2 rounded-control border border-line bg-panel px-2.5 py-1.5 text-xs text-ink-3">
-              Fewer events
+              <span className="text-ink-2">Event density</span> Low
               <span className="h-1.5 w-20 rounded-full" style={{ background: rampGradient(isDarkTheme) }} />
-              More
+              High
             </div>
           </>
         )}

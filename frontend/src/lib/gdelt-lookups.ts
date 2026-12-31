@@ -28,6 +28,12 @@ export const CAMEO_ROOT_LABELS: Record<string, string> = {
   '20': 'Use unconventional mass violence',
 };
 
+/** What happened, in CAMEO's words, falling back to the lead theme. */
+export function eventLabel(event: { event_root_code?: string; themes?: string[] }): string {
+  const label = event.event_root_code && CAMEO_ROOT_LABELS[event.event_root_code];
+  return label || (event.themes?.[0] ? cleanGkgTheme(event.themes[0]) : 'Event');
+}
+
 export const CATEGORY_ROOT_CODES: Record<string, string[] | null> = {
   ALL: null,
   CONFLICT: ['18', '19', '20'],
@@ -71,6 +77,12 @@ const RUN_TOGETHER: Record<string, string> = {
   ARMEDCONFLICT: 'Armed conflict',
   MEDIA_MSM: 'Mainstream media',
 };
+
+/** "USA, Government", or null when GDELT identified neither. */
+export function actorText(country?: string, typeCode?: string, type?: string): string | null {
+  const role = typeCode ? ACTOR_TYPE_LABELS[typeCode] ?? typeCode : type;
+  return [country, role].filter(Boolean).join(', ') || null;
+}
 
 export function cleanGkgTheme(raw: string): string {
   // Remove known prefixes (order matters — longer/more specific first)

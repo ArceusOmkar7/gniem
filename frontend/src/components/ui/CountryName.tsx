@@ -15,7 +15,7 @@ export const CountryName = ({
   return (
     <span className={`truncate ${className}`} title={suffix ? `${name} (${suffix})` : name}>
       {name}
-      {suffix && <span className="font-normal text-ink-3"> ({suffix})</span>}
+      {suffix && <span className="text-[0.8em] font-normal tracking-normal text-ink-3"> ({suffix})</span>}
     </span>
   );
 };

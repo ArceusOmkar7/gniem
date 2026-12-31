@@ -1,106 +1,82 @@
-/**
- * Countries whose last 24 hours are far above their own baseline, plus those the
- * nightly model flags as anomalous. Both endpoints are polled every 5 minutes.
- */
-import type { ReactNode } from 'react';
-import { useQuery } from '@tanstack/react-query';
+/** Countries behaving unlike themselves in the last 24 hours. */
+import { useState } from 'react';
 
-import { apiService } from '../../services/api';
 import { useStore } from '../../store/useStore';
+import { useUnusualActivity, type UnusualCountry } from '../../hooks/useUnusualActivity';
 import { CountryName } from '../ui/CountryName';
 import { Panel, PanelMessage, SkeletonRows } from '../ui/Panel';
 
-const POLL_MS = 300_000;
+/** Rows shown before expanding. Expanding scrolls in place, so the layout holds still. */
+const PREVIEW = 5;
 
-const AlertRow = ({
-  name,
-  value,
-  detail,
-  reason,
-  onOpen,
-}: {
-  name: ReactNode;
-  value: ReactNode;
-  detail?: string;
-  reason?: string | null;
-  onOpen: () => void;
-}) => (
-  <li>
-    <button
-      type="button"
-      onClick={onOpen}
-      className="w-full rounded-control px-3 py-2.5 text-left transition-colors duration-150 hover:bg-hover"
-    >
-      <span className="flex items-baseline justify-between gap-3">
-        <span className="flex min-w-0 text-ui font-medium text-ink">{name}</span>
-        {value}
-      </span>
-      {detail && <span className="mt-0.5 block text-xs text-ink-3 tabular-nums">{detail}</span>}
-      {reason && <span className="mt-0.5 block text-xs leading-relaxed text-ink-3">{reason}</span>}
-    </button>
-  </li>
-);
+const ratioColor = (ratio: number) => (ratio >= 5 ? 'text-conflict' : ratio >= 3 ? 'text-elevated' : 'text-caution');
+
+const describe = ({ spike, reason }: UnusualCountry) =>
+  spike
+    ? `${spike.events.toLocaleString()} events, ${spike.baseline.toLocaleString()} on a typical day`
+    : reason ?? 'Pattern differs from the last 90 days';
 
 export const SpikeAlertsCard = ({ className }: { className?: string }) => {
-  const { setSelectedEvent, setSelectedCountry } = useStore();
-
-  const spikeQuery = useQuery({
-    queryKey: ['activity-spikes'],
-    queryFn: () => apiService.getActivitySpikes(),
-    refetchInterval: POLL_MS,
-    staleTime: POLL_MS,
-  });
-  const anomalyQuery = useQuery({
-    queryKey: ['anomalies'],
-    queryFn: () => apiService.getAnomalies(),
-    refetchInterval: POLL_MS,
-    staleTime: POLL_MS,
-  });
+  const { setSelectedEvent, setSelectedCountry, selectedCountry } = useStore();
+  const { countries, isLoading, isError } = useUnusualActivity();
+  const [expanded, setExpanded] = useState(false);
 
   const openDossier = (code: string) => {
     setSelectedEvent(null); // must precede setSelectedCountry
     setSelectedCountry(code);
   };
 
-  const spikes = spikeQuery.data?.data ?? [];
-  const anomalies = anomalyQuery.data?.data ?? {};
-  const spiking = new Set(spikes.map((spike) => spike.country_code));
-  const anomalyOnly = Object.entries(anomalies).filter(([code, entry]) => entry.is_anomaly && !spiking.has(code));
-  const total = spikes.length + anomalyOnly.length;
-  const loading = spikeQuery.isLoading || anomalyQuery.isLoading;
+  const visible = expanded ? countries : countries.slice(0, PREVIEW);
 
   return (
-    <Panel title="Unusual activity" note={total > 0 ? `${total} countries, last 24 hr` : undefined} className={className}>
-      {loading ? (
-        <SkeletonRows rows={6} />
-      ) : spikeQuery.isError && anomalyQuery.isError ? (
+    <Panel title="Unusual activity" note={countries.length > 0 ? 'last 24 hours' : undefined} className={className}>
+      {isLoading ? (
+        <SkeletonRows rows={PREVIEW} className="h-11" />
+      ) : isError ? (
         <PanelMessage title="Alerts didn’t load" detail="They will retry in a few minutes." />
-      ) : total === 0 ? (
+      ) : countries.length === 0 ? (
         <PanelMessage title="Nothing unusual" detail="Every country is within its normal range for the last 24 hours." />
       ) : (
-        <ul className="min-h-0 flex-1 scroll-fade overflow-y-auto px-2 pb-8">
-          {spikes.map((spike) => (
-            <AlertRow
-              key={spike.country_code}
-              name={<CountryName display={spike.country_display} code={spike.country_code} />}
-              value={
-                <span className="shrink-0 text-ui font-medium text-conflict tabular-nums">{spike.spike_ratio}× usual</span>
-              }
-              detail={`${spike.events_24h.toLocaleString()} events, ${spike.baseline_avg.toLocaleString()} on a typical day`}
-              reason={anomalies[spike.country_code]?.is_anomaly ? anomalies[spike.country_code].reason : null}
-              onOpen={() => openDossier(spike.country_code)}
-            />
-          ))}
-          {anomalyOnly.map(([code, entry]) => (
-            <AlertRow
-              key={code}
-              name={<CountryName display={entry.country_display} code={code} />}
-              value={<span className="shrink-0 text-ui font-medium text-caution">Anomaly</span>}
-              reason={entry.reason}
-              onOpen={() => openDossier(code)}
-            />
-          ))}
-        </ul>
+        <>
+          <ul className="h-70 flex-auto overflow-y-auto px-2">
+            {visible.map((country) => (
+              <li key={country.code}>
+                <button
+                  type="button"
+                  onClick={() => openDossier(country.code)}
+                  aria-pressed={selectedCountry === country.code}
+                  className="row flex h-14 w-full flex-col justify-center px-3 text-left"
+                  title={country.reason ?? undefined}
+                >
+                  <span className="flex w-full items-baseline justify-between gap-3">
+                    <span className="flex min-w-0 text-ui font-medium text-ink">
+                      <CountryName display={country.display} code={country.code} />
+                    </span>
+                    {country.spike ? (
+                      <span className={`shrink-0 text-ui font-medium tabular-nums ${ratioColor(country.spike.ratio)}`}>
+                        {country.spike.ratio.toFixed(1)}× usual
+                      </span>
+                    ) : (
+                      <span className="shrink-0 text-ui text-ink-2">Pattern change</span>
+                    )}
+                  </span>
+                  <span className="mt-0.5 w-full truncate text-xs text-ink-3 tabular-nums">{describe(country)}</span>
+                </button>
+              </li>
+            ))}
+          </ul>
+          {countries.length > PREVIEW && (
+            <div className="border-t border-line px-2 py-1.5">
+              <button
+                type="button"
+                onClick={() => setExpanded((value) => !value)}
+                className="row w-full px-3 py-1.5 text-left text-ui font-medium text-ink-2 hover:text-ink"
+              >
+                {expanded ? `Show top ${PREVIEW}` : `Show all ${countries.length}`}
+              </button>
+            </div>
+          )}
+        </>
       )}
     </Panel>
   );

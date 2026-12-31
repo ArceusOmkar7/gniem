@@ -1,15 +1,12 @@
-import { useQuery } from '@tanstack/react-query';
-
-import { useStore } from '../../store/useStore';
-import { apiService } from '../../services/api';
+import { usePulse } from '../../hooks/usePulse';
 import { formatSigned } from '../../lib/format';
 import { toneLabel } from '../../lib/severity';
 import { Panel, PanelMessage, SkeletonRows } from '../ui/Panel';
 
 const PARTS = [
-  { key: 'hostile', label: 'Hostile', note: 'Conflict events', bar: 'bg-conflict' },
-  { key: 'neutral', label: 'Neutral', note: 'Talks, flat tone', bar: 'bg-neutral' },
-  { key: 'positive', label: 'Positive', note: 'Cooperation', bar: 'bg-coop' },
+  { key: 'hostile', label: 'Conflict', note: 'Verbal or material', bar: 'bg-conflict' },
+  { key: 'neutral', label: 'Neutral', note: 'Statements and talks', bar: 'bg-neutral' },
+  { key: 'positive', label: 'Cooperative', note: 'Aid, agreements', bar: 'bg-coop' },
 ] as const;
 
 /** GDELT tone runs -100..100, but global averages stay well inside ±10. */
@@ -22,14 +19,7 @@ export const SentimentPanel = ({
   themeCategory: string | null;
   className?: string;
 }) => {
-  const { dateRange, eventRootCodes, geoFilter, dateWindowReady } = useStore();
-
-  const { data, isError } = useQuery({
-    queryKey: ['global-pulse', dateRange[0], dateRange[1], eventRootCodes, geoFilter, themeCategory],
-    queryFn: () => apiService.getGlobalPulse(dateRange[0], dateRange[1], eventRootCodes, geoFilter, themeCategory),
-    enabled: dateWindowReady,
-    staleTime: 60_000,
-  });
+  const { data, isError } = usePulse(themeCategory);
 
   const sentiment = data?.sentiment;
   const tone = data?.avg_global_tone;
@@ -44,16 +34,16 @@ export const SentimentPanel = ({
       ) : !hasData ? (
         <PanelMessage title="No events match these filters" detail="Widen the date range or clear a filter." />
       ) : (
-        <div className="flex flex-1 flex-col justify-between gap-5 px-5 pt-2 pb-5">
+        <div className="flex flex-1 flex-col px-5 pt-2 pb-5">
           <div className="flex h-2.5 gap-0.5 overflow-hidden rounded-full" aria-hidden="true">
             {PARTS.map((part) => (
               <div key={part.key} className={part.bar} style={{ width: `${sentiment[part.key]}%` }} />
             ))}
           </div>
 
-          <dl className="flex flex-col gap-3">
+          <dl className="mt-3 flex flex-1 flex-col divide-y divide-line">
             {PARTS.map((part) => (
-              <div key={part.key} className="flex items-baseline gap-3">
+              <div key={part.key} className="flex min-h-10 flex-1 items-center gap-3">
                 <span className={`size-2 shrink-0 rounded-full ${part.bar}`} />
                 <dt className="flex-1 text-ui text-ink">
                   {part.label} <span className="ml-1 text-xs text-ink-3">{part.note}</span>

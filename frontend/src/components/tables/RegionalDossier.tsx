@@ -4,8 +4,8 @@ import { Area, AreaChart, CartesianGrid, ComposedChart, Line, ResponsiveContaine
 
 import { apiService } from '../../services/api';
 import { useStore } from '../../store/useStore';
-import { CAMEO_ROOT_LABELS, cleanGkgTheme } from '../../lib/gdelt-lookups';
-import { formatCompact, formatDate, formatDay, formatName, formatPercent, formatSigned, hostname } from '../../lib/format';
+import { cleanGkgTheme, eventLabel } from '../../lib/gdelt-lookups';
+import { formatCompact, formatDate, formatDay, formatName, formatPercent, formatSigned, headlineFromUrl, hostname } from '../../lib/format';
 import { signText, threatSeverity } from '../../lib/severity';
 import type { Event } from '../../types';
 import { PanelMessage } from '../ui/Panel';
@@ -175,12 +175,13 @@ export const RegionalDossier = ({ countryCode }: { countryCode: string }) => {
                 <YAxis {...axisProps} tickFormatter={formatCompact} width={40} tickCount={4} />
                 <Tooltip content={<CountTooltip />} cursor={cursorProps} isAnimationActive={false} />
                 <Area
-                  type="monotone"
+                  type="linear"
                   dataKey="count"
                   stroke="var(--color-accent)"
                   strokeWidth={1.75}
                   fill="var(--color-accent)"
                   fillOpacity={0.1}
+                  dot={{ r: 2.5, fill: 'var(--color-accent)', strokeWidth: 0, fillOpacity: 1 }}
                   isAnimationActive={false}
                 />
               </AreaChart>
@@ -209,7 +210,7 @@ export const RegionalDossier = ({ countryCode }: { countryCode: string }) => {
                   <YAxis {...axisProps} tickFormatter={formatCompact} width={40} tickCount={4} />
                   <Tooltip content={<ForecastTooltip />} cursor={cursorProps} isAnimationActive={false} />
                   <Area
-                    type="monotone"
+                    type="linear"
                     dataKey="band"
                     stroke="none"
                     fill="var(--color-conflict)"
@@ -218,7 +219,7 @@ export const RegionalDossier = ({ countryCode }: { countryCode: string }) => {
                     isAnimationActive={false}
                   />
                   <Line
-                    type="monotone"
+                    type="linear"
                     dataKey="predicted"
                     stroke="var(--color-conflict)"
                     strokeWidth={1.75}
@@ -271,13 +272,15 @@ export const RegionalDossier = ({ countryCode }: { countryCode: string }) => {
                 <button
                   type="button"
                   onClick={() => setSelectedEvent(event)}
-                  className="flex w-full items-center gap-4 rounded-control px-3 py-2 text-left transition-colors duration-150 hover:bg-hover"
+                  className="flex w-full items-center gap-4 row px-3 py-2 text-left"
                 >
                   <span className="min-w-0 flex-1">
-                    <span className="block truncate text-ui font-medium text-ink">
-                      {(event.event_root_code && CAMEO_ROOT_LABELS[event.event_root_code]) || 'Event'}
+                    <span className="line-clamp-2 text-ui font-medium text-ink">
+                      {headlineFromUrl(event.source_url) ?? eventLabel(event)}
                     </span>
-                    <span className="block truncate text-xs text-ink-3">{hostname(event.source_url)}</span>
+                    <span className="mt-0.5 block truncate text-xs text-ink-3">
+                      {eventLabel(event)}, {hostname(event.source_url)}
+                    </span>
                   </span>
                   <span
                     className={`text-ui font-medium tabular-nums ${signText(event.goldstein_scale)}`}

@@ -3,8 +3,8 @@ import { ArrowLeft, ArrowUpRight, X } from 'lucide-react';
 
 import { useStore } from '../../store/useStore';
 import { useCountries } from '../../hooks/useCountries';
-import { CAMEO_ROOT_LABELS } from '../../lib/gdelt-lookups';
-import { formatDate, formatRange, hostname } from '../../lib/format';
+import { eventLabel } from '../../lib/gdelt-lookups';
+import { formatDate, formatRange, headlineFromUrl, hostname } from '../../lib/format';
 import { CountryName } from '../ui/CountryName';
 import { EventDetail } from './EventDetail';
 import { RegionalDossier } from './RegionalDossier';
@@ -61,12 +61,10 @@ export const IntelligencePanel = () => {
                 </button>
               )}
               <h2 className="text-lg leading-6 font-semibold tracking-[-0.01em] text-balance text-ink">
-                {(selectedEvent.event_root_code && CAMEO_ROOT_LABELS[selectedEvent.event_root_code]) || 'Event'}
+                {headlineFromUrl(selectedEvent.source_url) ?? eventLabel(selectedEvent)}
               </h2>
               <p className="mt-1 text-ui text-ink-3">
-                {formatDate(selectedEvent.sql_date)}
-                <span className="mx-2">/</span>
-                <span className="font-mono text-xs">{selectedEvent.global_event_id}</span>
+                {eventLabel(selectedEvent)}, {formatDate(selectedEvent.sql_date)}
               </p>
             </>
           ) : (
