@@ -130,6 +130,25 @@ export const apiService = {
     return response.json();
   },
 
+  getEventCounts: async (
+    countryCode: string,
+    startDate: string,
+    endDate: string,
+    geoFilter?: GeoFilter
+  ) => {
+    const params = new URLSearchParams({
+      start_date: startDate,
+      end_date: endDate,
+    });
+    appendGeoFilters(params, geoFilter);
+
+    const response = await fetch(`${API_BASE_URL}/events/counts/${countryCode}?${params}`);
+    if (!response.ok) {
+      throw new Error(`Failed to fetch event counts: ${response.statusText}`);
+    }
+    return response.json();
+  },
+
   getRiskScore: async (
     countryCode: string,
     startDate: string,

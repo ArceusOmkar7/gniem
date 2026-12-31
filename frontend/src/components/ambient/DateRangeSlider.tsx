@@ -1,9 +1,10 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { useQuery } from '@tanstack/react-query';
-import { CalendarRange, Clock3, CalendarDays } from 'lucide-react';
+import { CalendarDays } from 'lucide-react';
 
 import { apiService } from '../../services/api';
 import { useStore } from '../../store/useStore';
+import { formatDate } from '../../lib/format';
 
 type DayWindow = {
   min: Date;
@@ -18,11 +19,11 @@ type PresetWindow = {
 
 const DAY_MS = 24 * 60 * 60 * 1000;
 const PRESET_WINDOWS: PresetWindow[] = [
-  { label: '1D', days: 1 },
-  { label: '3D', days: 3 },
-  { label: '7D', days: 7 },
-  { label: '14D', days: 14 },
-  { label: 'FULL', days: 'full' },
+  { label: '1 day', days: 1 },
+  { label: '3 days', days: 3 },
+  { label: '7 days', days: 7 },
+  { label: '14 days', days: 14 },
+  { label: 'All', days: 'full' },
 ];
 
 function normalizeLocalDay(d: Date): Date {
@@ -63,10 +64,6 @@ function clampDate(d: Date, min: Date, max: Date): Date {
   const minTs = normalizeLocalDay(min).getTime();
   const maxTs = normalizeLocalDay(max).getTime();
   return new Date(Math.max(minTs, Math.min(value, maxTs)));
-}
-
-function formatDateLabel(d: Date): string {
-  return toIsoDay(d);
 }
 
 function resolveWindow(
@@ -215,9 +212,6 @@ export const DateRangeSlider = () => {
     return startIdx === expectedStart && endIdx === expectedEnd;
   };
 
-  // True when no preset button matches current selection (custom range)
-  const isCustomRange = availableWindow != null && !PRESET_WINDOWS.some((p) => isPresetActive(p));
-
   // Open the native browser date picker
   const openDatePicker = (which: 'start' | 'end') => {
     const ref = which === 'start' ? startPickerRef : endPickerRef;
@@ -254,209 +248,121 @@ export const DateRangeSlider = () => {
     }
   };
 
+  const fields = [
+    {
+      which: 'start' as const,
+      label: 'From',
+      ref: startPickerRef,
+      date: selectedStart,
+      min: availableWindow?.min,
+      max: selectedEnd ?? undefined,
+    },
+    {
+      which: 'end' as const,
+      label: 'To',
+      ref: endPickerRef,
+      date: selectedEnd,
+      min: selectedStart ?? undefined,
+      max: availableWindow?.max,
+    },
+  ];
+
+  if (!availableWindow) {
+    return (
+      <p className="p-5 text-ui text-ink-2">
+        {healthQuery.isLoading
+          ? 'Checking which dates are available.'
+          : 'The server didn’t report which dates it has, so the range can’t be changed yet.'}
+      </p>
+    );
+  }
+
   return (
-    <div className="w-full">
-      <div className="glass-panel rounded-md overflow-hidden shadow-[0_0_30px_rgba(0,0,0,0.8)] border border-cyber-blue/30 bg-surface-900/95 backdrop-blur-xl">
+    <div className="flex flex-col gap-5 p-5">
+      <div className="grid grid-cols-5 gap-1 rounded-control border border-line bg-well p-0.5">
+        {PRESET_WINDOWS.map((preset) => {
+          const active = isPresetActive(preset);
+          return (
+            <button
+              key={preset.label}
+              type="button"
+              disabled={disabled}
+              aria-pressed={active}
+              onClick={() => applyPreset(preset)}
+              className={`h-7 rounded-[5px] text-ui font-medium transition-colors duration-150 ${
+                active ? 'bg-selected text-ink shadow-[0_1px_2px_rgb(0_0_0/0.12)]' : 'text-ink-3 hover:text-ink'
+              }`}
+            >
+              {preset.label}
+            </button>
+          );
+        })}
+      </div>
 
-        {/* ── Header bar ── */}
-        <div className="px-4 py-3 border-b border-white/5 flex items-center justify-between bg-surface-800/50">
-          <div className="flex items-center gap-2 text-cyber-blue">
-            <CalendarRange size={14} />
-            <span className="data-ink">Timeline Window</span>
+      <div className="grid grid-cols-2 gap-3">
+        {fields.map((field) => (
+          <div key={field.which} className="relative">
+            <span className="mb-1.5 block text-xs text-ink-3">{field.label}</span>
+            <button
+              type="button"
+              disabled={disabled}
+              onClick={() => openDatePicker(field.which)}
+              className="control h-9 w-full justify-between"
+            >
+              <span className="text-ink tabular-nums">{field.date ? formatDate(toIsoDay(field.date)) : '–'}</span>
+              <CalendarDays size={14} className="text-ink-3" />
+            </button>
+            {/* Opened through showPicker(); the button above is the visible control. */}
+            <input
+              ref={field.ref}
+              type="date"
+              tabIndex={-1}
+              aria-hidden="true"
+              min={field.min ? toIsoDay(field.min) : undefined}
+              max={field.max ? toIsoDay(field.max) : undefined}
+              value={field.date ? toIsoDay(field.date) : ''}
+              onChange={(e) => handleDatePickerChange(field.which, e.target.value)}
+              className="pointer-events-none absolute bottom-0 left-0 size-0 opacity-0"
+            />
           </div>
-          <div className="text-[9px] md:text-[10px] font-mono uppercase tracking-widest text-white/45">
-            {selectedStart && selectedEnd
-              ? (formatDateLabel(selectedStart) === formatDateLabel(selectedEnd)
-                  ? formatDateLabel(selectedStart)
-                  : `${formatDateLabel(selectedStart)} to ${formatDateLabel(selectedEnd)}`)
-              : 'window unavailable'}
-          </div>
+        ))}
+      </div>
+
+      <div>
+        <div className="relative h-6 select-none">
+          <div className="absolute inset-x-0 top-1/2 h-1 -translate-y-1/2 rounded-full bg-raised" />
+          <div className="absolute top-1/2 h-1 -translate-y-1/2 rounded-full bg-accent" style={activeTrackStyle} />
+          <input
+            type="range"
+            min={minIdx}
+            max={maxIdx}
+            value={startIdx}
+            onChange={(e) => onStartChange(Number(e.target.value))}
+            disabled={disabled}
+            aria-label="Start date"
+            aria-valuetext={selectedStart ? formatDate(toIsoDay(selectedStart)) : undefined}
+            style={{ zIndex: startThumbZ }}
+            className="range-thumb absolute inset-0 size-full appearance-none bg-transparent"
+          />
+          <input
+            type="range"
+            min={minIdx}
+            max={maxIdx}
+            value={endIdx}
+            onChange={(e) => onEndChange(Number(e.target.value))}
+            disabled={disabled}
+            aria-label="End date"
+            aria-valuetext={selectedEnd ? formatDate(toIsoDay(selectedEnd)) : undefined}
+            style={{ zIndex: endThumbZ }}
+            className="range-thumb absolute inset-0 size-full appearance-none bg-transparent"
+          />
         </div>
-
-        <div className="p-4 flex flex-col gap-4">
-
-          {/* ── From / To clickable labels with hidden date pickers ── */}
-          {selectedStart && selectedEnd && formatDateLabel(selectedStart) === formatDateLabel(selectedEnd) ? (
-            /* Single-day selection — show one centred date with both pickers accessible */
-            <div className="flex items-center justify-center gap-2">
-              <button
-                type="button"
-                disabled={disabled}
-                onClick={() => openDatePicker('start')}
-                title="Click to pick date"
-                className="group flex items-center gap-1.5 text-[11px] font-mono uppercase tracking-wider text-white/75 hover:text-white transition-colors disabled:opacity-40 disabled:cursor-not-allowed"
-              >
-                <CalendarDays size={11} className="text-cyber-blue/60 group-hover:text-cyber-blue transition-colors" />
-                <span className="text-cyber-blue font-bold group-hover:underline underline-offset-2">
-                  {formatDateLabel(selectedStart)}
-                </span>
-                <span className="text-white/40 text-[9px] font-mono uppercase tracking-widest ml-1">(single day)</span>
-              </button>
-            </div>
-          ) : (
-            <div className="flex items-center justify-between gap-3">
-              {/* Start date — click to open browser date picker */}
-              <button
-                type="button"
-                disabled={disabled}
-                onClick={() => openDatePicker('start')}
-                title="Click to pick start date"
-                className="group flex items-center gap-1.5 text-[11px] font-mono uppercase tracking-wider text-white/75 hover:text-white transition-colors disabled:opacity-40 disabled:cursor-not-allowed"
-              >
-                From{' '}
-                <span className="text-cyber-blue font-bold group-hover:underline underline-offset-2">
-                  {selectedStart ? formatDateLabel(selectedStart) : '--'}
-                </span>
-                <CalendarDays size={11} className="text-cyber-blue/60 group-hover:text-cyber-blue transition-colors" />
-              </button>
-
-              {/* End date — click to open browser date picker */}
-              <button
-                type="button"
-                disabled={disabled}
-                onClick={() => openDatePicker('end')}
-                title="Click to pick end date"
-                className="group flex items-center gap-1.5 text-[11px] font-mono uppercase tracking-wider text-white/75 hover:text-white transition-colors disabled:opacity-40 disabled:cursor-not-allowed"
-              >
-                <CalendarDays size={11} className="text-cyber-blue/60 group-hover:text-cyber-blue transition-colors" />
-                <span className="text-cyber-blue font-bold group-hover:underline underline-offset-2">
-                  {selectedEnd ? formatDateLabel(selectedEnd) : '--'}
-                </span>
-                {' '}To
-              </button>
-            </div>
-          )}
-
-          {/* ── Hidden native date picker inputs ── */}
-          <input
-            ref={startPickerRef}
-            type="date"
-            tabIndex={-1}
-            aria-hidden="true"
-            min={availableWindow ? toIsoDay(availableWindow.min) : undefined}
-            max={availableWindow ? toIsoDay(addDays(availableWindow.min, endIdx)) : undefined}
-            value={selectedStart ? toIsoDay(selectedStart) : ''}
-            onChange={(e) => handleDatePickerChange('start', e.target.value)}
-            className="absolute opacity-0 pointer-events-none w-0 h-0 overflow-hidden"
-          />
-          <input
-            ref={endPickerRef}
-            type="date"
-            tabIndex={-1}
-            aria-hidden="true"
-            min={availableWindow ? toIsoDay(addDays(availableWindow.min, startIdx)) : undefined}
-            max={availableWindow ? toIsoDay(availableWindow.max) : undefined}
-            value={selectedEnd ? toIsoDay(selectedEnd) : ''}
-            onChange={(e) => handleDatePickerChange('end', e.target.value)}
-            className="absolute opacity-0 pointer-events-none w-0 h-0 overflow-hidden"
-          />
-
-          {/* ── Quick range presets + CUSTOM badge ── */}
-          <div className="flex flex-wrap items-center justify-between gap-2 border-b border-white/5 pb-4">
-            <div className="flex items-center gap-2 text-[10px] uppercase tracking-widest font-mono text-white/60">
-              <Clock3 size={12} className="text-cyber-blue" />
-              {availableWindow ? `${availableWindow.totalDays} days available` : 'waiting for data'}
-            </div>
-            <div className="flex flex-wrap items-center gap-2">
-              <span className="text-[9px] uppercase tracking-[0.16em] font-mono text-white/45 mr-1">
-                Quick Range
-              </span>
-              {PRESET_WINDOWS.map((preset) => {
-                const active = isPresetActive(preset);
-                return (
-                  <button
-                    key={preset.label}
-                    type="button"
-                    disabled={disabled}
-                    onClick={() => applyPreset(preset)}
-                    className={`
-                      px-3 py-1.5 text-[10px] font-mono uppercase tracking-[0.14em]
-                      border rounded transition-colors
-                      ${active
-                        ? 'bg-cyber-blue/20 text-cyber-blue border-cyber-blue/65'
-                        : 'bg-surface-900/55 text-white/60 border-white/15 hover:border-cyber-blue/40 hover:text-cyber-blue'}
-                      disabled:opacity-40 disabled:cursor-not-allowed
-                    `}
-                  >
-                    {preset.label}
-                  </button>
-                );
-              })}
-
-              {/* CUSTOM badge — appears when no preset matches */}
-              {isCustomRange && (
-                <span
-                  className="px-3 py-1.5 text-[10px] font-mono uppercase tracking-[0.14em]
-                    border rounded bg-amber-400/10 text-amber-400 border-amber-400/50
-                    animate-in fade-in duration-200"
-                >
-                  Custom
-                </span>
-              )}
-            </div>
-          </div>
-
-          {/* ── Dual-range slider ── */}
-          <div className="relative h-12 select-none mt-2">
-            {/* Track background */}
-            <div className="absolute left-0 right-0 top-1/2 -translate-y-1/2 h-[4px] rounded-full bg-white/10" />
-            {/* Active segment */}
-            <div
-              className="absolute top-1/2 -translate-y-1/2 h-[4px] rounded-full bg-cyber-blue shadow-[0_0_15px_rgba(0,243,255,0.6)]"
-              style={activeTrackStyle}
-            />
-
-            {/*
-              Both inputs use pointer-events: none on the track (set via .slider-thumb class)
-              and pointer-events: all only on the thumb pseudo-element (set in index.css).
-              This ensures both thumbs are independently draggable without the track
-              of one input intercepting clicks meant for the other.
-
-              Z-index trick: when startIdx >= endIdx (thumbs at same spot),
-              elevate start thumb so it can be dragged leftward.
-            */}
-            <input
-              type="range"
-              min={minIdx}
-              max={maxIdx}
-              value={startIdx}
-              onChange={(e) => onStartChange(Number(e.target.value))}
-              disabled={disabled}
-              aria-label="Start date"
-              style={{ zIndex: startThumbZ }}
-              className="absolute inset-0 w-full h-full appearance-none bg-transparent slider-thumb cursor-pointer"
-            />
-            <input
-              type="range"
-              min={minIdx}
-              max={maxIdx}
-              value={endIdx}
-              onChange={(e) => onEndChange(Number(e.target.value))}
-              disabled={disabled}
-              aria-label="End date"
-              style={{ zIndex: endThumbZ }}
-              className="absolute inset-0 w-full h-full appearance-none bg-transparent slider-thumb cursor-pointer"
-            />
-          </div>
-
-          {/* ── Timeline axis labels ── */}
-          <div className="flex items-center justify-between gap-3 text-[10px] uppercase font-mono tracking-[0.12em] mt-1">
-            <span className="text-white/40">
-              {availableWindow ? formatDateLabel(availableWindow.min) : 'no coverage'}
-            </span>
-            <span className="text-cyber-blue font-bold">
-              {selectedSpan > 0 ? `${selectedSpan} day window` : 'window unavailable'}
-            </span>
-            <span className="text-white/40">
-              {availableWindow ? formatDateLabel(availableWindow.max) : '--'}
-            </span>
-          </div>
-
-          {!availableWindow && (
-            <div className="text-[10px] uppercase tracking-wider font-mono text-cyber-red/80 mt-2">
-              Timeline unavailable: hot-tier coverage metadata is missing.
-            </div>
-          )}
+        <div className="mt-2 flex justify-between text-xs text-ink-3 tabular-nums">
+          <span>{formatDate(toIsoDay(availableWindow.min))}</span>
+          <span className="font-medium text-ink-2">
+            {selectedSpan} {selectedSpan === 1 ? 'day' : 'days'} selected
+          </span>
+          <span>{formatDate(toIsoDay(availableWindow.max))}</span>
         </div>
       </div>
     </div>

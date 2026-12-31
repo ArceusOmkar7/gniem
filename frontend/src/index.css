@@ -1,256 +1,205 @@
 @import "tailwindcss";
 
+/*
+ * Design tokens.
+ * Every colour in the app comes from here (map paint is the one exception, see
+ * lib/mapStyle.ts). Dark is the default; light only remaps the variables, so
+ * components never need to know which theme is active.
+ */
 @theme {
-  --font-sans: "Inter", system-ui, sans-serif;
-  --font-mono: "JetBrains Mono", monospace;
+  --font-sans: "Inter Variable", system-ui, sans-serif;
+  --font-mono: "JetBrains Mono Variable", ui-monospace, monospace;
 
-  --color-terminal-green: #00ff41;
-  --color-terminal-dim: #003b00;
-  --color-cyber-blue: #00f3ff;
-  --color-cyber-red: #ff003c;
-  
-  --color-surface-900: #0a0a0a;
-  --color-surface-800: #121212;
-  --color-surface-700: #1a1a1a;
-  --color-surface-600: #2a2a2a;
+  --text-xs: 0.75rem;
+  --text-xs--line-height: 1rem;
+  --text-ui: 0.8125rem;
+  --text-ui--line-height: 1.25rem;
+
+  --radius-control: 7px;
+  --radius-panel: 12px;
+
+  /* Surfaces */
+  --color-canvas: #101316;
+  --color-panel: #171b1f;
+  --color-raised: #20252a;
+  --color-hover: #1c2125;
+  /* Segmented controls: the well and the raised selection inside it. */
+  --color-well: #101316;
+  --color-selected: #2a3138;
+  --color-line: #262c32;
+  --color-line-strong: #38414a;
+
+  /* Text */
+  --color-ink: #e9ecee;
+  --color-ink-2: #adb5bd;
+  --color-ink-3: #87919b;
+
+  /* Interaction */
+  --color-accent: #72bcd4;
+  --color-accent-ink: #0b161b;
+  --color-accent-soft: #1b2d35;
+
+  /* Data semantics */
+  --color-conflict: #e67e73;
+  --color-elevated: #e0955f;
+  --color-caution: #d9b36a;
+  --color-good: #7fc096;
+  --color-coop: #5fbfa9;
+  --color-neutral: #7f8b97;
+
+  --shadow-pop: 0 12px 32px -8px rgb(0 0 0 / 0.55), 0 2px 6px rgb(0 0 0 / 0.3);
+
+  --ease-out: cubic-bezier(0.22, 1, 0.36, 1);
+  --animate-pop: pop 160ms var(--ease-out);
+  --animate-drawer: drawer 240ms var(--ease-out);
+  --animate-sweep: sweep 1.6s infinite linear;
+
+  @keyframes pop {
+    from { opacity: 0; transform: translateY(-4px); }
+  }
+  @keyframes drawer {
+    from { opacity: 0; transform: translateX(24px); }
+  }
+  @keyframes sweep {
+    from { transform: translateX(-100%); }
+    to { transform: translateX(400%); }
+  }
 }
-
-/* ═══════════════════════════════════════════════════════════
-   LIGHT THEME  — applied when <html data-theme="light">
-   ═══════════════════════════════════════════════════════════ */
 
 [data-theme="light"] {
-  --color-surface-900: #F1F5F9;
-  --color-surface-800: #FFFFFF;
-  --color-surface-700: #E2E8F0;
-  --color-surface-600: #CBD5E1;
-  --color-cyber-blue:  #0369A1;
-  --color-terminal-green: #15803D;
-  --color-cyber-red:   #DC2626;
+  color-scheme: light;
+
+  --color-canvas: #f4f5f6;
+  --color-panel: #ffffff;
+  --color-raised: #eceef0;
+  --color-hover: #f6f7f8;
+  --color-well: #eceef0;
+  --color-selected: #ffffff;
+  --color-line: #e1e4e7;
+  --color-line-strong: #c5cbd1;
+
+  --color-ink: #181d21;
+  --color-ink-2: #48525b;
+  --color-ink-3: #656f79;
+
+  --color-accent: #17708f;
+  --color-accent-ink: #ffffff;
+  --color-accent-soft: #e2f0f5;
+
+  --color-conflict: #bf4338;
+  --color-elevated: #b3561c;
+  --color-caution: #8f640f;
+  --color-good: #2d7a4b;
+  --color-coop: #1a7c69;
+  --color-neutral: #7c8791;
+
+  --shadow-pop: 0 12px 32px -8px rgb(24 29 33 / 0.18), 0 2px 6px rgb(24 29 33 / 0.06);
 }
-
-/* ── Smooth theme switch ── */
-*, *::before, *::after {
-  transition-property: background-color, border-color, color, box-shadow, fill, stroke;
-  transition-duration: 250ms;
-  transition-timing-function: ease;
-}
-
-/* ── Body ── */
-[data-theme="light"] body { color: #0F172A; background-color: #F1F5F9; }
-
-/* ── ALL white/opacity text → dark navy equivalents ── */
-[data-theme="light"] .text-white             { color: #0F172A !important; }
-[data-theme="light"] [class*="text-white\/"] { color: rgba(15,23,42,0.80) !important; }
-[data-theme="light"] .text-white\/90         { color: rgba(15,23,42,0.90) !important; }
-[data-theme="light"] .text-white\/80         { color: rgba(15,23,42,0.80) !important; }
-[data-theme="light"] .text-white\/70         { color: rgba(15,23,42,0.65) !important; }
-[data-theme="light"] .text-white\/60         { color: rgba(15,23,42,0.55) !important; }
-[data-theme="light"] .text-white\/50         { color: rgba(15,23,42,0.50) !important; }
-[data-theme="light"] .text-white\/40         { color: rgba(15,23,42,0.40) !important; }
-[data-theme="light"] .text-white\/35         { color: rgba(15,23,42,0.35) !important; }
-[data-theme="light"] .text-white\/30         { color: rgba(15,23,42,0.28) !important; }
-[data-theme="light"] .text-white\/20         { color: rgba(15,23,42,0.20) !important; }
-[data-theme="light"] .text-white\/10         { color: rgba(15,23,42,0.10) !important; }
-[data-theme="light"] .text-white\/88         { color: rgba(15,23,42,0.82) !important; }
-
-/* ── KPI numbers ── */
-[data-theme="light"] .font-mono.text-3xl,
-[data-theme="light"] .font-mono.text-2xl,
-[data-theme="light"] .font-mono.text-xl     { color: #0F172A !important; }
-
-/* ── Borders white → subtle slate ── */
-[data-theme="light"] [class*="border-white"]{ border-color: rgba(15,23,42,0.10) !important; }
-
-/* ── white/opacity backgrounds → light tint ── */
-[data-theme="light"] [class*="bg-white\/"]  { background-color: rgba(15,23,42,0.04) !important; }
-[data-theme="light"] .hover\:bg-white\/10:hover { background-color: rgba(15,23,42,0.06) !important; }
-[data-theme="light"] .hover\:bg-white\/5:hover  { background-color: rgba(15,23,42,0.03) !important; }
-[data-theme="light"] .hover\:bg-white\/20:hover { background-color: rgba(15,23,42,0.10) !important; }
-
-/* ── Surface cards / glass panels ── */
-[data-theme="light"] .glass-panel {
-  background-color: rgba(255,255,255,0.90) !important;
-  border-color: rgba(15,23,42,0.08) !important;
-  box-shadow: 0 1px 8px rgba(15,23,42,0.06), 0 4px 20px rgba(15,23,42,0.04) !important;
-}
-
-/* Chart background containers */
-[data-theme="light"] [class*="bg-surface-900\/"] {
-  background-color: rgba(226,232,240,0.40) !important;
-  border-color: rgba(15,23,42,0.10) !important;
-}
-
-/* ── Header ── */
-[data-theme="light"] header {
-  background-color: #FFFFFF !important;
-  border-color: rgba(15,23,42,0.10) !important;
-  box-shadow: 0 1px 6px rgba(15,23,42,0.08) !important;
-}
-
-/* ── All surface-800 backgrounds ── */
-[data-theme="light"] [class*="bg-surface-800"] {
-  background-color: #FFFFFF !important;
-  border-color: rgba(15,23,42,0.10) !important;
-}
-
-/* ── Category / filter row ── */
-[data-theme="light"] [class*="bg-surface-800\/50"] {
-  background-color: rgba(226,232,240,0.70) !important;
-}
-
-/* ── Active category pill ── */
-[data-theme="light"] .bg-cyber-blue\/20 { background-color: rgba(3,105,161,0.12) !important; }
-
-/* ── Inactive category / hover states ── */
-[data-theme="light"] .hover\:bg-white\/5:hover { background-color: rgba(15,23,42,0.04) !important; }
-
-/* ── Threat bar backgrounds ── */
-[data-theme="light"] [class*="bg-surface-700"],
-[data-theme="light"] [class*="bg-surface-600"] {
-  background-color: #E2E8F0 !important;
-}
-
-/* ── Intelligence panel sidebar ── */
-[data-theme="light"] [class*="bg-surface-800"][class*="border-l"] {
-  background-color: #FFFFFF !important;
-}
-
-/* ── System drawer ── */
-[data-theme="light"] [class*="bg-surface-800"][class*="border-l"] {
-  background-color: #FFFFFF !important;
-}
-
-/* ── Ticker bar (keep it dark as accent strip) ── */
-[data-theme="light"] [class*="bg-black"] { background-color: #0F172A !important; }
-
-/* ── Scrollbar ── */
-[data-theme="light"] ::-webkit-scrollbar-track { background: #E2E8F0; }
-[data-theme="light"] ::-webkit-scrollbar-thumb { background: rgba(15,23,42,0.18); }
-[data-theme="light"] ::-webkit-scrollbar-thumb:hover { background: rgba(15,23,42,0.30); }
-
-/* ── Labels & accents ── */
-[data-theme="light"] .data-ink   { color: #0369A1 !important; }
-[data-theme="light"] .glowing-text { text-shadow: 0 0 12px rgba(3,105,161,0.30) !important; }
-
-/* ── Hover glow effects → softer in light mode ── */
-[data-theme="light"] .hover\:shadow-\[0_0_30px_rgba\(0\,243\,255\,0\.15\)\]:hover {
-  box-shadow: 0 4px 24px rgba(3,105,161,0.18) !important;
-}
-[data-theme="light"] [class*="shadow-\[0_0_"]:not([class*="text-shadow"]) {
-  box-shadow: 0 2px 12px rgba(15,23,42,0.08) !important;
-}
-
-/* ── Map launch card world map opacity tweak ── */
-[data-theme="light"] [class*="opacity-10"] { opacity: 0.12 !important; }
-[data-theme="light"] .map-launch-card:hover [class*="opacity-20"] { opacity: 0.22 !important; }
-
-
-/* ═══════════════════════════════════════════════════════════ */
-
 
 @layer base {
+  :root { color-scheme: dark; }
+
   body {
-    @apply bg-surface-900 font-sans antialiased m-0 overflow-hidden;
-    color: white;
+    @apply m-0 overflow-hidden bg-canvas font-sans text-sm text-ink antialiased;
   }
 
-  code {
-    @apply font-mono;
+  button:not(:disabled), select:not(:disabled), summary { cursor: pointer; }
+
+  :focus-visible {
+    outline: 2px solid var(--color-accent);
+    outline-offset: 2px;
+  }
+
+  ::selection { background: color-mix(in oklab, var(--color-accent) 35%, transparent); }
+
+  * {
+    scrollbar-width: thin;
+    scrollbar-color: var(--color-line-strong) transparent;
   }
 }
 
-/* Custom GNIEM Aesthetics */
-@utility panel-border {
-  border: 1px solid rgba(255,255,255,0.1);
+/* A quiet, bordered surface. Panels never nest. */
+@utility panel {
+  @apply rounded-panel border border-line bg-panel;
 }
 
-[data-theme="light"] .panel-border,
-[data-theme="light"] [class*="border-white"] {
-  border-color: rgba(15,23,42,0.1) !important;
+/* The one button/control shape used for everything that is not a text link. */
+@utility control {
+  @apply inline-flex h-8 items-center gap-2 rounded-control border border-line bg-panel px-3 text-ui font-medium text-ink-2 transition-colors duration-150;
+  &:hover:not(:disabled) { @apply border-line-strong text-ink; }
+  &[aria-expanded="true"] { @apply border-accent text-ink; }
+  &:disabled { @apply cursor-not-allowed opacity-50; }
 }
 
-@utility data-ink {
-  @apply text-cyber-blue font-mono uppercase tracking-widest text-[10px];
+@utility icon-button {
+  @apply inline-flex size-8 shrink-0 items-center justify-center rounded-control text-ink-3 transition-colors duration-150 hover:bg-raised hover:text-ink;
 }
 
-@utility glass-panel {
-  @apply bg-surface-800/80 backdrop-blur-md;
-  border: 1px solid rgba(255,255,255,0.1);
+@utility skeleton {
+  @apply animate-pulse rounded-control bg-raised;
 }
 
-@utility glowing-text {
-  text-shadow: 0 0 10px rgba(0, 243, 255, 0.5);
+/* Softens the cut at the bottom of a scrolling list. Pair with bottom padding. */
+@utility scroll-fade {
+  mask-image: linear-gradient(to bottom, black calc(100% - 2rem), transparent);
 }
 
-@keyframes progress {
-  0% { transform: translateX(-100%); }
-  100% { transform: translateX(400%); }
-}
-
-::-webkit-scrollbar {
-  width: 4px;
-}
-
-::-webkit-scrollbar-track {
-  background: #0a0a0a;
-}
-
-::-webkit-scrollbar-thumb {
-  background: rgba(255,255,255,0.1);
-}
-
-/* Dual-range slider fix:
-   The track of each input gets pointer-events: none so it doesn't
-   intercept interactions meant for the other input's thumb.
-   Only the thumb pseudo-element gets pointer-events: all so it
-   remains fully draggable. z-index is managed in the component. */
-.slider-thumb {
+/* Date range: two overlaid inputs. The track ignores the pointer so that each
+   thumb stays draggable; stacking order is managed in the component. */
+.range-thumb {
+  pointer-events: none;
   touch-action: none;
-  /* Disable pointer events on the whole input (track area).  */
-  pointer-events: none;
 }
-
-.slider-thumb::-webkit-slider-runnable-track {
-  height: 0;
-  background: transparent;
-}
-
-.slider-thumb::-webkit-slider-thumb {
-  -webkit-appearance: none;
+.range-thumb::-webkit-slider-runnable-track { height: 0; background: transparent; }
+.range-thumb::-moz-range-track { height: 0; background: transparent; }
+.range-thumb::-webkit-slider-thumb {
   appearance: none;
-  width: 16px;
-  height: 16px;
+  width: 18px;
+  height: 18px;
+  margin-top: -9px;
   border-radius: 999px;
-  border: 1px solid rgba(0, 243, 255, 0.95);
-  background: #0a0a0a;
-  box-shadow: 0 0 0 2px rgba(0, 243, 255, 0.2), 0 0 14px rgba(0, 243, 255, 0.55);
-  margin-top: -8px;
-  cursor: ew-resize;
-  /* Re-enable pointer events on the thumb itself. */
-  pointer-events: all;
-}
-
-.slider-thumb::-moz-range-track {
-  height: 0;
-  background: transparent;
-}
-
-.slider-thumb::-moz-range-thumb {
-  width: 16px;
-  height: 16px;
-  border-radius: 999px;
-  border: 1px solid rgba(0, 243, 255, 0.95);
-  background: #0a0a0a;
-  box-shadow: 0 0 0 2px rgba(0, 243, 255, 0.2), 0 0 14px rgba(0, 243, 255, 0.55);
+  border: 2px solid var(--color-accent);
+  background: var(--color-panel);
   cursor: ew-resize;
   pointer-events: all;
 }
+.range-thumb::-moz-range-thumb {
+  box-sizing: border-box;
+  width: 18px;
+  height: 18px;
+  border-radius: 999px;
+  border: 2px solid var(--color-accent);
+  background: var(--color-panel);
+  cursor: ew-resize;
+  pointer-events: all;
+}
+.range-thumb:disabled { opacity: 0.4; }
 
-.slider-thumb:disabled::-webkit-slider-thumb,
-.slider-thumb:disabled::-moz-range-thumb {
-  opacity: 0.35;
-  box-shadow: none;
-  cursor: not-allowed;
-  pointer-events: none;
+/* Mapbox chrome, brought in line with the panels around it. */
+.mapboxgl-map { font: inherit; }
+.mapboxgl-ctrl-top-right .mapboxgl-ctrl { margin: var(--map-inset, 12px) var(--map-inset, 12px) 0 0; }
+.mapboxgl-ctrl-group {
+  background: var(--color-panel) !important;
+  border: 1px solid var(--color-line);
+  border-radius: var(--radius-control) !important;
+  box-shadow: none !important;
+  overflow: hidden;
+}
+.mapboxgl-ctrl-group button + button { border-top-color: var(--color-line) !important; }
+.mapboxgl-ctrl-group button:hover { background-color: var(--color-raised) !important; }
+[data-theme="dark"] .mapboxgl-ctrl-group .mapboxgl-ctrl-icon { filter: invert(0.75); }
+.mapboxgl-ctrl.mapboxgl-ctrl-attrib {
+  background: color-mix(in oklab, var(--color-panel) 80%, transparent) !important;
+  color: var(--color-ink-3);
+  font-size: 11px;
+  border-top-left-radius: var(--radius-control);
+}
+.mapboxgl-ctrl.mapboxgl-ctrl-attrib a { color: inherit; }
+
+@media (prefers-reduced-motion: reduce) {
+  *, *::before, *::after {
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.01ms !important;
+  }
 }

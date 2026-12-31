@@ -1,18 +1,18 @@
 export const QUAD_CLASS_LABELS: Record<number, { label: string; color: string }> = {
-  1: { label: 'Verbal Cooperation',  color: '#00f3ff' },
-  2: { label: 'Material Cooperation', color: '#00ff41' },
-  3: { label: 'Verbal Conflict',      color: '#ffdc00' },
-  4: { label: 'Material Conflict',    color: '#ff003c' },
+  1: { label: 'Verbal cooperation',  color: 'var(--color-coop)' },
+  2: { label: 'Material cooperation', color: 'var(--color-coop)' },
+  3: { label: 'Verbal conflict',      color: 'var(--color-caution)' },
+  4: { label: 'Material conflict',    color: 'var(--color-conflict)' },
 };
 
 export const CAMEO_ROOT_LABELS: Record<string, string> = {
-  '01': 'Make Public Statement',
+  '01': 'Make public statement',
   '02': 'Appeal',
-  '03': 'Express Intent to Cooperate',
+  '03': 'Express intent to cooperate',
   '04': 'Consult',
-  '05': 'Engage in Diplomatic Cooperation',
-  '06': 'Engage in Material Cooperation',
-  '07': 'Provide Aid',
+  '05': 'Engage in diplomatic cooperation',
+  '06': 'Engage in material cooperation',
+  '07': 'Provide aid',
   '08': 'Yield',
   '09': 'Investigate',
   '10': 'Demand',
@@ -20,12 +20,12 @@ export const CAMEO_ROOT_LABELS: Record<string, string> = {
   '12': 'Reject',
   '13': 'Threaten',
   '14': 'Protest',
-  '15': 'Exhibit Military Posture',
-  '16': 'Reduce Relations',
+  '15': 'Exhibit military posture',
+  '16': 'Reduce relations',
   '17': 'Coerce',
   '18': 'Assault',
   '19': 'Fight',
-  '20': 'Use Unconventional Mass Violence',
+  '20': 'Use unconventional mass violence',
 };
 
 export const CATEGORY_ROOT_CODES: Record<string, string[] | null> = {
@@ -66,6 +66,12 @@ export const ACTOR_TYPE_LABELS: Record<string, string> = {
   'VET': 'Veteran',
 };
 
+/** Frequent GKG codes with no separator to split on. */
+const RUN_TOGETHER: Record<string, string> = {
+  ARMEDCONFLICT: 'Armed conflict',
+  MEDIA_MSM: 'Mainstream media',
+};
+
 export function cleanGkgTheme(raw: string): string {
   // Remove known prefixes (order matters — longer/more specific first)
   const prefixes = [
@@ -84,12 +90,11 @@ export function cleanGkgTheme(raw: string): string {
     'USPEC_',
     'UNGP_',
   ];
+  if (RUN_TOGETHER[raw]) return RUN_TOGETHER[raw];
   let clean = raw;
   for (const prefix of prefixes) {
     clean = clean.replace(new RegExp(`^${prefix}`, 'i'), '');
   }
-  return clean
-    .replace(/_/g, ' ')
-    .toLowerCase()
-    .replace(/\b\w/g, c => c.toUpperCase());
+  const words = clean.replace(/_/g, ' ').toLowerCase();
+  return words.charAt(0).toUpperCase() + words.slice(1);
 }

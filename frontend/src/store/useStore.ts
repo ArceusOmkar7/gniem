@@ -40,12 +40,6 @@ interface DashboardState {
   // UI State
   mapMode: 'heatmap' | 'clusters';
   setMapMode: (mode: 'heatmap' | 'clusters') => void;
-  tickerCollapsed: boolean;
-  setTickerCollapsed: (v: boolean) => void;
-  dateSliderCollapsed: boolean;
-  setDateSliderCollapsed: (v: boolean) => void;
-  threatCardCollapsed: boolean;
-  setThreatCardCollapsed: (v: boolean) => void;
   topThreats: ThreatCountryEntry[];
   setTopThreats: (threats: ThreatCountryEntry[]) => void;
 
@@ -54,9 +48,9 @@ interface DashboardState {
   setIsDarkTheme: (v: boolean) => void;
 }
 
-const getSevenDaysAgo = () => {
+const getWeekStart = () => {
   const d = new Date();
-  d.setDate(d.getDate() - 7);
+  d.setDate(d.getDate() - 6); // seven days including today
   return d.toISOString().split('T')[0];
 };
 
@@ -96,7 +90,7 @@ export const useStore = create<DashboardState>((set) => ({
   isAnalyzing: false,
   setIsAnalyzing: (isAnalyzing) => set({ isAnalyzing }),
   
-  dateRange: [getSevenDaysAgo(), getToday()],
+  dateRange: [getWeekStart(), getToday()],
   setDateRange: (dateRange) => set({ dateRange }),
   dateWindowReady: false,
   setDateWindowReady: (dateWindowReady) => set({ dateWindowReady }),
@@ -116,12 +110,6 @@ export const useStore = create<DashboardState>((set) => ({
 
   mapMode: 'heatmap',
   setMapMode: (mapMode) => set({ mapMode }),
-  tickerCollapsed: false,
-  setTickerCollapsed: (tickerCollapsed) => set({ tickerCollapsed }),
-  dateSliderCollapsed: false,
-  setDateSliderCollapsed: (dateSliderCollapsed) => set({ dateSliderCollapsed }),
-  threatCardCollapsed: false,
-  setThreatCardCollapsed: (threatCardCollapsed) => set({ threatCardCollapsed }),
   topThreats: [],
   setTopThreats: (topThreats) => set({ topThreats }),
 

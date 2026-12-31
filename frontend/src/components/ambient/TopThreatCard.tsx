@@ -1,283 +1,141 @@
 /**
- * FILE: frontend/src/components/ambient/TopThreatCard.tsx
- *
- * Collapsible glass-panel card shown in the left sidebar (below Mission Parameters).
- * Fetches from /events/top-threat-countries every 2 min.
- * Each row shows country code + colored 0-100 score bar + numeric score.
- * Clicking a row calls setSelectedCountry() to open the Regional Dossier.
+ * The five highest threat scores in the current window, refreshed every 2 min.
+ * Selecting a row opens that country's dossier.
  */
-
 import { useEffect } from 'react';
 import { useQuery } from '@tanstack/react-query';
-import { ChevronDown, ChevronUp, ShieldAlert, TrendingUp, TrendingDown, AlertCircle } from 'lucide-react';
+import { ArrowDown, ArrowUp } from 'lucide-react';
 
 import { apiService } from '../../services/api';
 import { useStore } from '../../store/useStore';
-import type { ThreatCountryEntry, CountryDelta, AnomalyEntry } from '../../types';
-
-// ---------------------------------------------------------------------------
-// Helpers
-// ---------------------------------------------------------------------------
-
-function getThreatLabel(score: number): string {
-  if (score > 70) return 'CRITICAL';
-  if (score > 50) return 'ELEVATED';
-  if (score > 30) return 'MODERATE';
-  return 'LOW';
-}
-
-function getThreatColor(score: number): string {
-  if (score > 70) return 'text-cyber-red';
-  if (score > 50) return 'text-orange-500';
-  if (score > 30) return 'text-amber-400';
-  return 'text-terminal-green';
-}
-
-function getDeltaColor(delta: number): string {
-  // For threat score, lower is better (improvement)
-  if (delta < 0) return 'text-terminal-green';
-  if (delta > 0) return 'text-cyber-red';
-  return 'text-white/20';
-}
-
-function scoreColor(score: number): string {
-  if (score > 70) return 'text-cyber-red';
-  if (score > 50) return 'text-orange-500';
-  if (score > 30) return 'text-amber-400';
-  return 'text-terminal-green';
-}
-
-function barColor(score: number): string {
-  if (score > 70) return 'bg-cyber-red';
-  if (score > 50) return 'bg-orange-500';
-  if (score > 30) return 'bg-amber-400';
-  return 'bg-terminal-green';
-}
-
-function barGlow(score: number): string {
-  if (score > 70) return 'shadow-[0_0_6px_rgba(255,0,60,0.6)]';
-  if (score > 50) return 'shadow-[0_0_6px_rgba(249,115,22,0.4)]';
-  if (score > 30) return 'shadow-[0_0_6px_rgba(251,191,36,0.4)]';
-  return 'shadow-[0_0_6px_rgba(0,255,65,0.4)]';
-}
-
-// ---------------------------------------------------------------------------
-// Sub-components
-// ---------------------------------------------------------------------------
+import { formatPercent, formatSigned } from '../../lib/format';
+import { threatSeverity } from '../../lib/severity';
+import type { AnomalyEntry, CountryDelta, ThreatCountryEntry } from '../../types';
+import { CountryName } from '../ui/CountryName';
+import { Panel, PanelMessage, SkeletonRows } from '../ui/Panel';
 
 const ThreatRow = ({
   entry,
-  rank,
   delta,
   anomaly,
+  selected,
   onClick,
 }: {
   entry: ThreatCountryEntry;
-  rank: number;
   delta?: CountryDelta;
   anomaly?: AnomalyEntry;
+  selected: boolean;
   onClick: () => void;
 }) => {
-  const pct = Math.min(100, Math.max(0, entry.score));
+  const severity = threatSeverity(entry.score);
+  const change = delta?.score_delta ?? 0;
+  const facts = [
+    `${formatPercent(entry.conflict_ratio, 0)} conflict`,
+    entry.avg_goldstein != null ? `Goldstein ${formatSigned(entry.avg_goldstein)}` : null,
+    `${entry.total_events.toLocaleString()} events`,
+  ].filter(Boolean);
+
   return (
-    <button
-      onClick={onClick}
-      className="
-        w-full group text-left
-        p-2 rounded
-        bg-surface-900/40 hover:bg-surface-700/60
-        border border-white/5 hover:border-white/15
-        transition-all duration-150
-      "
-    >
-      <div className="flex items-center gap-2 mb-1.5">
-        {/* Rank badge */}
-        <span className="text-[9px] font-mono text-white/25 w-4 shrink-0">
-          #{rank}
-        </span>
-        {/* Country code / name */}
-        <div className="flex flex-col flex-1 truncate">
-          <div className="flex items-center gap-2">
-            <span className="text-[11px] font-mono font-bold text-white/80 group-hover:text-white transition-colors truncate">
-              {entry.country_display || entry.country_code}
-            </span>
-            {anomaly?.is_anomaly && (
-              <span className="flex items-center gap-0.5 text-[7px] font-mono bg-amber-500/20 text-amber-400 px-1 rounded border border-amber-500/30 uppercase tracking-tighter">
-                <AlertCircle size={7} /> ANOMALY
+    <li className="flex flex-1">
+      <button
+        type="button"
+        onClick={onClick}
+        aria-pressed={selected}
+        className={`flex w-full flex-col justify-center rounded-control px-3 py-2 text-left transition-colors duration-150 hover:bg-hover ${
+          selected ? 'bg-hover' : ''
+        }`}
+      >
+        <span className="flex w-full items-baseline gap-2">
+          <span className="flex min-w-0 text-ui font-medium text-ink">
+            <CountryName display={entry.country_display} code={entry.country_code} />
+          </span>
+          {anomaly?.is_anomaly && <span className="shrink-0 text-xs text-caution">Anomaly</span>}
+          <span className="ml-auto flex shrink-0 items-baseline gap-2 text-ui tabular-nums">
+            {change !== 0 && (
+              <span
+                className={`flex items-center gap-0.5 text-xs ${change > 0 ? 'text-conflict' : 'text-good'}`}
+                title={`Threat score ${change > 0 ? 'up' : 'down'} ${Math.abs(change)}`}
+              >
+                {change > 0 ? <ArrowUp size={11} /> : <ArrowDown size={11} />}
+                {Math.abs(change)}
               </span>
             )}
-          </div>
-        </div>
-        
-        {/* Delta */}
-        {delta && delta.score_delta !== 0 && (
-          <div className={`flex items-center gap-0.5 text-[9px] font-mono ${getDeltaColor(delta.score_delta)} shrink-0`}>
-            {delta.score_delta > 0 ? <TrendingUp size={9} /> : <TrendingDown size={9} />}
-            {Math.abs(delta.score_delta)}
-          </div>
-        )}
-        {/* Score number */}
-        <div className="flex flex-col items-end shrink-0">
-          <span className={`text-[11px] font-mono font-bold ${scoreColor(entry.score)}`}>
-            {entry.score}
+            <span className={`text-xs ${severity.text}`}>{severity.label}</span>
+            <span className="w-6 text-right text-sm font-semibold text-ink">{entry.score}</span>
           </span>
-          <span className={`text-[7px] font-mono font-bold ${getThreatColor(entry.score)}`}>
-            {getThreatLabel(entry.score)}
-          </span>
-        </div>
-      </div>
-
-      {/* Score bar */}
-      <div className="ml-6 h-1 bg-white/10 rounded-full overflow-hidden">
-        <div
-          className={`h-full rounded-full transition-all duration-500 ${barColor(entry.score)} ${barGlow(entry.score)}`}
-          style={{ width: `${pct}%` }}
-        />
-      </div>
-
-      {/* Sub-metrics */}
-      <div className="ml-6 mt-1 flex gap-3">
-        <span className="text-[9px] font-mono text-white/30">
-          {(entry.conflict_ratio * 100).toFixed(0)}% conflict
         </span>
-        <span className="text-[9px] font-mono text-white/25">
-          Goldstein {entry.avg_goldstein != null ? entry.avg_goldstein.toFixed(2) : '--'}
+        <span className="mt-1.5 block h-1 w-full rounded-full bg-raised">
+          <span
+            className={`block h-full rounded-full ${severity.bg}`}
+            style={{ width: `${Math.min(100, Math.max(0, entry.score))}%` }}
+          />
         </span>
-        <span className="text-[9px] font-mono text-white/20">
-          {entry.total_events.toLocaleString()} events
+        <span className="mt-1.5 flex flex-wrap gap-x-3 text-xs text-ink-3 tabular-nums">
+          {facts.map((fact) => (
+            <span key={fact}>{fact}</span>
+          ))}
         </span>
-      </div>
-    </button>
+      </button>
+    </li>
   );
 };
 
-// ---------------------------------------------------------------------------
-// Main component
-// ---------------------------------------------------------------------------
-
-export const TopThreatCard = () => {
-  const {
-    threatCardCollapsed,
-    setThreatCardCollapsed,
-    setSelectedEvent,
-    setSelectedCountry,
-    selectedCountry,
-    setTopThreats,
-    dateRange,
-    dateWindowReady,
-    geoFilter,
-  } = useStore();
+export const TopThreatCard = ({ className }: { className?: string }) => {
+  const { setSelectedEvent, setSelectedCountry, selectedCountry, setTopThreats, dateRange, dateWindowReady, geoFilter } =
+    useStore();
 
   const threatQuery = useQuery({
     queryKey: ['top-threat-countries', dateRange[0], dateRange[1], geoFilter],
-    queryFn: () =>
-      apiService.getTopThreatCountries(5, dateRange[0], dateRange[1], geoFilter),
+    queryFn: () => apiService.getTopThreatCountries(5, dateRange[0], dateRange[1], geoFilter),
     enabled: dateWindowReady,
     staleTime: 120_000,
     refetchInterval: 120_000,
     retry: 1,
   });
-
   const deltasQuery = useQuery({
     queryKey: ['analytics-deltas'],
     queryFn: () => apiService.getDeltas(),
     staleTime: 3600_000,
     refetchInterval: 3600_000,
   });
-
   const anomalyQuery = useQuery({
     queryKey: ['anomalies'],
     queryFn: () => apiService.getAnomalies(),
     refetchInterval: 300_000,
   });
 
-  const anomalies = anomalyQuery.data?.data || {};
-
+  const threats = threatQuery.data?.data;
   useEffect(() => {
-    if (threatQuery.data?.data) {
-      setTopThreats(threatQuery.data.data);
-    }
-  }, [threatQuery.data?.data, setTopThreats]);
+    if (threats) setTopThreats(threats);
+  }, [threats, setTopThreats]);
 
-  const handleRowClick = (countryCode: string) => {
-    // Critical ordering rule from CONTEXT.md §7:
-    // setSelectedEvent(null) must come BEFORE setSelectedCountry()
-    setSelectedEvent(null);
-    setSelectedCountry(countryCode);
+  const openDossier = (code: string) => {
+    setSelectedEvent(null); // must precede setSelectedCountry
+    setSelectedCountry(code);
   };
 
   return (
-    <div className="glass-panel w-full h-full overflow-hidden flex flex-col">
-      {/* Header */}
-      <button
-        onClick={() => setThreatCardCollapsed(!threatCardCollapsed)}
-        className="
-          w-full flex items-center justify-between
-          px-4 py-3
-          border-b border-white/5
-          hover:bg-white/5 transition-colors
-          shrink-0
-        "
-      >
-        <div className="flex items-center gap-2">
-          <ShieldAlert size={13} className="text-cyber-red" />
-          <span className="data-ink">Threat Monitor</span>
-        </div>
-        <div className="flex items-center gap-2">
-          {!threatCardCollapsed && (
-            <span className="text-[9px] font-mono text-white/20 uppercase">
-              7d
-            </span>
-          )}
-          {threatCardCollapsed ? (
-            <ChevronDown size={13} className="text-white/30" />
-          ) : (
-            <ChevronUp size={13} className="text-white/30" />
-          )}
-        </div>
-      </button>
-
-      {/* Body */}
-      {!threatCardCollapsed && (
-        <div className="p-3 space-y-1.5 flex-1 overflow-y-auto custom-scrollbar">
-          {threatQuery.isLoading ? (
-            <div className="space-y-2">
-              {[...Array(5)].map((_, i) => (
-                <div
-                  key={i}
-                  className="h-10 bg-white/5 rounded animate-pulse"
-                />
-              ))}
-            </div>
-          ) : threatQuery.isError ? (
-            <div className="text-[10px] font-mono text-cyber-red/70 uppercase py-2">
-              Signal lost — threat data unavailable
-            </div>
-          ) : threatQuery.data?.data && threatQuery.data.data.length > 0 ? (
-            <>
-              {threatQuery.data.data.map((entry, i) => (
-                <ThreatRow
-                  key={entry.country_code}
-                  entry={entry}
-                  rank={i + 1}
-                  delta={deltasQuery.data?.data[entry.country_code]}
-                  anomaly={anomalies[entry.country_code]}
-                  onClick={() => handleRowClick(entry.country_code)}
-                />
-              ))}
-              {!selectedCountry && (
-                <div className="pt-1 text-[9px] font-mono text-white/15 uppercase tracking-widest text-center animate-pulse">
-                  Click to open regional dossier
-                </div>
-              )}
-            </>
-          ) : (
-            <div className="text-[10px] font-mono text-white/30 uppercase py-2">
-              No data in range
-            </div>
-          )}
-        </div>
+    <Panel title="Highest threat" note="score out of 100" className={className}>
+      {threatQuery.isError ? (
+        <PanelMessage title="Threat scores didn’t load" detail="They will retry within two minutes." />
+      ) : !threats ? (
+        <SkeletonRows rows={5} className="h-14" />
+      ) : threats.length === 0 ? (
+        <PanelMessage title="No scores for this range" detail="Widen the date range or clear a filter." />
+      ) : (
+        <ol className="flex min-h-0 flex-1 flex-col overflow-y-auto px-2 pb-3">
+          {threats.map((entry) => (
+            <ThreatRow
+              key={entry.country_code}
+              entry={entry}
+              delta={deltasQuery.data?.data[entry.country_code]}
+              anomaly={anomalyQuery.data?.data[entry.country_code]}
+              selected={selectedCountry === entry.country_code}
+              onClick={() => openDossier(entry.country_code)}
+            />
+          ))}
+        </ol>
       )}
-    </div>
+    </Panel>
   );
 };

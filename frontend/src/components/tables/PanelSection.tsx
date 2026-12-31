@@ -1,0 +1,19 @@
+import type { ReactNode } from 'react';
+
+/** Sections in the side panel are separated by space and a hairline, never boxed. */
+export const PanelSection = ({ title, note, children }: { title: string; note?: ReactNode; children: ReactNode }) => (
+  <section className="border-b border-line px-6 py-6 last:border-b-0">
+    <div className="mb-3 flex items-baseline justify-between gap-3">
+      <h3 className="text-sm font-semibold text-ink">{title}</h3>
+      {note && <span className="text-right text-xs text-ink-3">{note}</span>}
+    </div>
+    {children}
+  </section>
+);
+
+export const Tag = ({ children, count }: { children: ReactNode; count?: number }) => (
+  <span className="inline-flex max-w-full items-center gap-1.5 rounded-control bg-raised px-2 py-1 text-xs text-ink-2">
+    <span className="truncate">{children}</span>
+    {count != null && <span className="text-ink-3 tabular-nums">{count.toLocaleString()}</span>}
+  </span>
+);

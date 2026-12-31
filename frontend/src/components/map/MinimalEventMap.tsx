@@ -1,146 +1,132 @@
-import React, { useMemo, useRef, useState, useCallback } from 'react';
-import Map, { Layer, Source } from 'react-map-gl/mapbox';
-import type { MapRef } from 'react-map-gl/mapbox';
-import type { Feature, FeatureCollection, Point } from 'geojson';
+import { useCallback, useMemo, useRef, useState } from 'react';
+import Map, { Layer, NavigationControl, Source } from 'react-map-gl/mapbox';
+import type { MapRef, ViewState } from 'react-map-gl/mapbox';
+import type { FeatureCollection, Point } from 'geojson';
 import { useQuery } from '@tanstack/react-query';
+import { Maximize2 } from 'lucide-react';
+
 import { useStore } from '../../store/useStore';
 import { apiService } from '../../services/api';
-import type { MapAggregation } from '../../types';
+import { heatmapPaint, mapPalette, rampGradient, tuneBasemap } from '../../lib/mapStyle';
+import type { Event, MapAggregation } from '../../types';
+import { Panel } from '../ui/Panel';
+import { MapUnavailable } from './MapUnavailable';
 
-const MAPBOX_ACCESS_TOKEN = import.meta.env.VITE_MAPBOX_ACCESS_TOKEN;
-const HAS_MAPBOX_TOKEN =
-  typeof MAPBOX_ACCESS_TOKEN === 'string' && MAPBOX_ACCESS_TOKEN.trim().length > 0;
+const TOKEN = import.meta.env.VITE_MAPBOX_ACCESS_TOKEN;
+const HAS_TOKEN = typeof TOKEN === 'string' && TOKEN.trim().length > 0;
 
-export const MinimalEventMap: React.FC<{ themeCategory?: string | null }> = ({ themeCategory }) => {
-  const {
-    viewState,
-    setViewState,
-    dateRange,
-    eventRootCodes,
-    geoFilter,
-    dateWindowReady,
-    isDarkTheme,
-  } = useStore();
+/** Populated latitudes; Antarctica and the high Arctic would only cost space. */
+const WORLD_BOUNDS: [[number, number], [number, number]] = [[-168, -52], [190, 74]];
 
+type MinimalEventMapProps = {
+  themeCategory: string | null;
+  onExpand: () => void;
+  className?: string;
+};
+
+export const MinimalEventMap = ({ themeCategory, onExpand, className }: MinimalEventMapProps) => {
+  const { setViewState, dateRange, eventRootCodes, geoFilter, dateWindowReady, isDarkTheme } = useStore();
   const mapRef = useRef<MapRef>(null);
-  const [mapBBox, setMapBBox] = useState({ n: 90, s: -90, e: 180, w: -180 });
+  const movedView = useRef<ViewState | null>(null);
+  const [viewport, setViewport] = useState({ n: 90, s: -90, e: 180, w: -180, zoom: 1 });
 
-  const updateBBox = useCallback(() => {
+  const syncViewport = useCallback(() => {
     const map = mapRef.current?.getMap();
-    if (!map) return;
-    const bounds = map.getBounds();
-    if (!bounds) return;
-    setMapBBox({
+    const bounds = map?.getBounds();
+    if (!map || !bounds) return;
+    setViewport({
       w: bounds.getWest(),
       s: bounds.getSouth(),
       e: bounds.getEast(),
       n: bounds.getNorth(),
+      zoom: map.getZoom(),
     });
   }, []);
 
-  const { data: mapResponse } = useQuery({
-    queryKey: ['minimal-map-data', mapBBox, viewState.zoom, dateRange, eventRootCodes, geoFilter, themeCategory],
-    queryFn: () => apiService.getMapData(
-      mapBBox,
-      viewState.zoom,
-      dateRange[0],
-      dateRange[1],
-      eventRootCodes,
-      geoFilter,
-      themeCategory
-    ),
-    enabled: dateWindowReady,
-    staleTime: 60000,
+  const { data } = useQuery({
+    queryKey: ['minimal-map-data', viewport, dateRange, eventRootCodes, geoFilter, themeCategory],
+    queryFn: () =>
+      apiService.getMapData(viewport, viewport.zoom, dateRange[0], dateRange[1], eventRootCodes, geoFilter, themeCategory),
+    enabled: dateWindowReady && HAS_TOKEN,
+    staleTime: 60_000,
+    placeholderData: (prev) => prev,
   });
 
-  const geoJson = useMemo<FeatureCollection<Point, any> | null>(() => {
-    if (!mapResponse?.data || mapResponse.count === 0) return null;
-    return {
+  const geoJson = useMemo<FeatureCollection<Point>>(
+    () => ({
       type: 'FeatureCollection',
-      features: (mapResponse.data as any[]).map(
-        (d): Feature<Point, any> => ({
-          type: 'Feature',
-          geometry: { type: 'Point', coordinates: [d.lon ?? d.ActionGeo_Long, d.lat ?? d.ActionGeo_Lat] },
-          properties: { ...d },
-        })
-      ),
-    };
-  }, [mapResponse]);
+      features: ((data?.data ?? []) as (MapAggregation | Event)[]).map((d) => ({
+        type: 'Feature',
+        geometry: { type: 'Point', coordinates: [d.lon, d.lat] },
+        properties: { ...d },
+      })),
+    }),
+    [data]
+  );
 
-  if (!HAS_MAPBOX_TOKEN) return <div className="w-full h-full bg-surface-900" />;
+  const tuneStyle = () => {
+    const map = mapRef.current?.getMap();
+    if (map?.isStyleLoaded()) tuneBasemap(map, isDarkTheme);
+  };
+
+  // Carry a panned or zoomed position over to the full map.
+  const expand = () => {
+    if (movedView.current) setViewState({ ...movedView.current, pitch: 0, bearing: 0 });
+    onExpand();
+  };
 
   return (
-    <div className="w-full h-full grayscale-[0.2] opacity-90 transition-opacity duration-500">
-      <Map
-        ref={mapRef}
-        {...viewState}
-        projection="mercator"
-        pitch={0}
-        bearing={0}
-        dragRotate={false}
-        touchZoomRotate={false}
-        onMove={evt => setViewState(evt.viewState)}
-        onLoad={updateBBox}
-        onMoveEnd={updateBBox}
-        mapboxAccessToken={MAPBOX_ACCESS_TOKEN}
-        mapStyle={isDarkTheme ? 'mapbox://styles/mapbox/dark-v11' : 'mapbox://styles/mapbox/light-v11'}
-        style={{ width: '100%', height: '100%' }}
-      >
-        {geoJson && (
-          <Source id="minimal-source" type="geojson" data={geoJson}>
-            <Layer
-              id="minimal-heat"
-              type="heatmap"
-              paint={{
-                'heatmap-weight': [
-                  'interpolate',
-                  ['linear'],
-                  ['ln', ['+', ['coalesce', ['get', 'intensity'], ['get', 'num_mentions'], 1], 1]],
-                  0, 0,
-                  10, 1
-                ],
-                'heatmap-intensity': [
-                  'interpolate',
-                  ['linear'],
-                  ['zoom'],
-                  0, 0.2,
-                  3, 0.6,
-                  6, 1.0,
-                  9, 1.5
-                ],
-                'heatmap-radius': [
-                  'interpolate',
-                  ['linear'],
-                  ['zoom'],
-                  0, 4,
-                  3, 10,
-                  6, 18,
-                  9, 25
-                ],
-                'heatmap-color': [
-                  'interpolate',
-                  ['linear'],
-                  ['heatmap-density'],
-                  0, 'rgba(0, 0, 0, 0)',
-                  0.15, 'rgba(0, 243, 255, 0.2)',
-                  0.4, 'rgba(0, 255, 65, 0.45)',
-                  0.65, 'rgba(255, 210, 0, 0.65)',
-                  0.85, 'rgba(255, 110, 0, 0.8)',
-                  0.98, 'rgba(255, 0, 60, 0.95)'
-                ],
-                'heatmap-opacity': [
-                  'interpolate',
-                  ['linear'],
-                  ['zoom'],
-                  0, 0.75,
-                  6, 0.6,
-                  9, 0.4
-                ]
+    <Panel
+      title="Where it’s happening"
+      className={`overflow-hidden ${className ?? ''}`}
+      actions={
+        <button type="button" onClick={expand} className="control h-7 px-2.5">
+          <Maximize2 size={13} />
+          Open map
+        </button>
+      }
+    >
+      <div className="relative min-h-0 flex-1 border-t border-line">
+        {!HAS_TOKEN ? (
+          <MapUnavailable />
+        ) : (
+          <>
+            <Map
+              ref={mapRef}
+              initialViewState={{ bounds: WORLD_BOUNDS }}
+              projection="mercator"
+              scrollZoom={false}
+              dragRotate={false}
+              touchPitch={false}
+              onLoad={syncViewport}
+              onResize={() => {
+                // Keep the whole world in view when the side panel opens, unless it was moved by hand.
+                if (!movedView.current) mapRef.current?.fitBounds(WORLD_BOUNDS, { animate: false });
               }}
-            />
-          </Source>
+              onMoveEnd={(event) => {
+                // Mapbox also reports container resizes as moves; only count the user's own.
+                const cause = event.originalEvent;
+                if (cause instanceof UIEvent && cause.type !== 'resize') movedView.current = event.viewState;
+                syncViewport();
+              }}
+              onStyleData={tuneStyle}
+              mapboxAccessToken={TOKEN}
+              mapStyle={mapPalette(isDarkTheme).style}
+              style={{ position: 'absolute', inset: 0 }}
+            >
+              <NavigationControl position="top-right" showCompass={false} />
+              <Source id="minimal-source" type="geojson" data={geoJson}>
+                <Layer id="minimal-heat" type="heatmap" paint={heatmapPaint(isDarkTheme)} />
+              </Source>
+            </Map>
+            <div className="pointer-events-none absolute top-3 left-3 flex items-center gap-2 rounded-control border border-line bg-panel px-2.5 py-1.5 text-xs text-ink-3">
+              Fewer events
+              <span className="h-1.5 w-20 rounded-full" style={{ background: rampGradient(isDarkTheme) }} />
+              More
+            </div>
+          </>
         )}
-      </Map>
-    </div>
+      </div>
+    </Panel>
   );
 };
