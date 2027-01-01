@@ -11,6 +11,7 @@ import { formatDay, formatSigned, headlineFromUrl, hostname } from '../../lib/fo
 import { eventLabel, shortEventLabel } from '../../lib/gdelt-lookups';
 import type { Event } from '../../types';
 import { CountryName } from '../ui/CountryName';
+import { KINDS, KindMark, type Kind } from '../ui/KindMark';
 import { PanelMessage, SkeletonRows } from '../ui/Panel';
 import { ShowMore } from '../ui/ShowMore';
 
@@ -39,18 +40,8 @@ const GRID =
 const sortValue = (event: Event, key: SortKey) =>
   key === 'sql_date' ? Number(String(event.sql_date).replace(/\D/g, '')) : Number(event[key] ?? 0);
 
-/** Conflict, neutral or cooperative. Shape says it as well as colour. */
-const KINDS = {
-  conflict: { label: 'Conflict', mark: 'rotate-45 rounded-[1.5px] bg-conflict' },
-  neutral: { label: 'Neutral', mark: 'rounded-full border-[1.5px] border-neutral' },
-  cooperative: { label: 'Cooperative', mark: 'rounded-full bg-coop' },
-};
-const kindOf = ({ goldstein_scale: score }: Event) =>
-  (score ?? 0) < -2 ? KINDS.conflict : (score ?? 0) > 2 ? KINDS.cooperative : KINDS.neutral;
-
-const KindMark = ({ kind }: { kind: (typeof KINDS)[keyof typeof KINDS] }) => (
-  <span role="img" aria-label={kind.label} title={kind.label} className={`size-2 shrink-0 ${kind.mark}`} />
-);
+const kindOf = ({ goldstein_scale: score }: Event): Kind =>
+  (score ?? 0) < -2 ? 'conflict' : (score ?? 0) > 2 ? 'cooperative' : 'neutral';
 
 export const TrendingNewsFeed = ({ category, title, themeCategory, className = '' }: TrendingNewsFeedProps) => {
   const { dateRange, dateWindowReady, eventRootCodes, scope, selectedEventId, setSelectedEvent } = useStore();
@@ -112,7 +103,7 @@ export const TrendingNewsFeed = ({ category, title, themeCategory, className = '
     <section aria-label={title} className={`@container flex min-h-0 min-w-0 flex-col bg-panel ${className}`}>
       {/* The title sits in the first column heading, so the list starts a row sooner. */}
       <div className={`${GRID} h-11 shrink-0 border-b border-line text-xs text-ink-3`}>
-        <span className="flex min-w-0 items-baseline gap-2">
+        <span className="flex min-w-0 items-baseline gap-2 @max-xl:col-span-full">
           <h2 className="flex min-w-0 text-base font-semibold tracking-[-0.005em] text-ink">
             <span className="shrink-0">{title}</span>
             {scope && (
@@ -122,16 +113,20 @@ export const TrendingNewsFeed = ({ category, title, themeCategory, className = '
             )}
           </h2>
           {total > 0 && events.length > 0 && (
-            <span className="shrink-0 tabular-nums">
+            <span className="shrink-0 tabular-nums @max-xl:hidden">
               {Math.min(events.length, total).toLocaleString()} of {total.toLocaleString()}
             </span>
           )}
-          {!scope && category === 'ALL' && (
-            <span className="ml-auto hidden shrink-0 items-center gap-3 self-center @4xl:flex" aria-hidden="true">
-              {Object.values(KINDS).map((kind) => (
-                <span key={kind.label} className="flex items-center gap-1.5">
+          {/* An open country swaps the Country column for Type, which says the same in words. */}
+          {category === 'ALL' && !scope && (
+            <span
+              className="ml-auto flex shrink-0 items-center gap-3 self-center @xl:ml-3"
+              aria-hidden="true"
+            >
+              {(Object.keys(KINDS) as Kind[]).map((kind) => (
+                <span key={kind} className="flex items-center gap-1.5">
                   <KindMark kind={kind} />
-                  {kind.label === 'Cooperative' ? 'Co-op' : kind.label}
+                  {kind === 'cooperative' ? 'Co-op' : KINDS[kind].label}
                 </span>
               ))}
             </span>

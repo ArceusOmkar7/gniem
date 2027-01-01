@@ -19,19 +19,18 @@ const ITERATIONS = 90;
 /** Pull towards the true position on every step, so bubbles only move as far as they must. */
 const HOME_PULL = 0.04;
 
-const RETRIES = 12;
+const RETRIES = 24;
 /** A missing name is as bad as this many pixels of leader line. */
-const MISSED_COST = 45;
+const MISSED_COST = 70;
 
 const LINE_HEIGHT = 14;
 const CHAR_WIDTH = 6.4;
 const LABEL_GAP = 6;
 /** How far from its bubble a label may sit. Past the first distance it gets a leader line. */
 const DISTANCES = [0, 12, 22, 34, 48, 64, 80];
-/** Over a heatmap: below, above, right, left of a country's centre. */
-const NAME_OFFSETS: [number, number][] = [[0, 20], [0, -20], [1, 0], [-1, 0], [0, 32], [0, -32]];
-const NAME_OFFSETS_WIDE: [number, number][] = [[0, 30], [0, -34], [1, 0], [-1, 0]];
 const DIRECTIONS = [0, 180, 90, 270, 45, 135, 315, 225, 20, 160, 200, 340, 65, 115, 245, 295].map((degrees) => (degrees * Math.PI) / 180);
+
+const LEFT_FIRST = DIRECTIONS.map((angle) => Math.PI - angle);
 
 /** Lon/lat to screen pixels and back. Both map shapes lay out on what is actually seen. */
 export type Projection = {
@@ -126,24 +125,24 @@ const priority = ({ score, total, unusual }: CountryBubble) =>
 /** West, south, east, north. */
 export type Bounds = [number, number, number, number];
 
+/** An overlay corner, in pixels, that bubbles and names keep out of. */
+export type Reserved = { corner: 'top-left' | 'bottom-left'; width: number; height: number };
+
 /** A label must be clearly closer to its own bubble than to any other. */
-const CLEARANCE = 4;
-const CLEARANCE_WITH_LEADER = 8;
+const CLEARANCE = 10;
+const CLEARANCE_WITH_LEADER = 10;
 
 /**
  * @param zoom sizes the bubbles; `map` decides where they go.
- * @param namesOnly skips the bubbles and sets each name just under its country's centre, for
- *   use over the heatmap.
  */
 export function layoutBubbles(
   data: FeatureCollection<Point, CountryBubble>,
   map: Projection,
   zoom: number,
   {
-    namesOnly = false,
     bounds,
-    reserved,
-  }: { namesOnly?: boolean; bounds?: Bounds; reserved?: { width: number; height: number } } = {}
+    reserved = [],
+  }: { bounds?: Bounds; reserved?: Reserved[] } = {}
 ) {
   // Labels stay inside the frame when the caller knows what it is.
   const topLeft = bounds && map.to([bounds[0], bounds[3]]);
@@ -153,16 +152,28 @@ export function layoutBubbles(
     !!bottomRight &&
     (box.left < topLeft.x + 4 || box.right > bottomRight.x - 4 || box.top < topLeft.y + 4 || box.bottom > bottomRight.y - 4);
 
+  const corners: Box[] =
+    topLeft && bottomRight
+      ? reserved.map(({ corner, width, height }) => ({
+          left: topLeft.x,
+          right: topLeft.x + width,
+          top: corner === 'top-left' ? topLeft.y : bottomRight.y - height,
+          bottom: corner === 'top-left' ? topLeft.y + height : bottomRight.y,
+        }))
+      : [];
+  const covered = ({ x, y }: Pixel) =>
+    corners.some((box) => x > box.left && x < box.right && y > box.top && y < box.bottom);
+
   const nodes = data.features
-    .filter((feature) => map.shows(feature.geometry.coordinates))
+    .filter(({ geometry }) => map.shows(geometry.coordinates) && !covered(map.to(geometry.coordinates)))
     .map((feature) => {
       const home = map.to(feature.geometry.coordinates);
       const { total, unusual } = feature.properties;
-      const r = namesOnly ? 0 : countryRadius(total, zoom) + (unusual ? UNUSUAL_RING : 0);
+      const r = countryRadius(total, zoom) + (unusual ? UNUSUAL_RING : 0);
       return { props: feature.properties, home, ...home, r };
     });
 
-  for (let step = 0; step < (namesOnly ? 0 : ITERATIONS); step++) {
+  for (let step = 0; step < ITERATIONS; step++) {
     for (let i = 0; i < nodes.length; i++) {
       for (let j = i + 1; j < nodes.length; j++) {
         const a = nodes[i];
@@ -189,14 +200,13 @@ export function layoutBubbles(
   }
 
   type Node = (typeof nodes)[number];
-  const place = (order: Node[]) => {
+  const place = (order: Node[], directions: number[]) => {
     const leaders: Feature<LineString, Leader>[] = [];
     // Mapbox's attribution button occupies the bottom-right corner.
     const placed: Box[] = bottomRight
       ? [{ left: bottomRight.x - 36, right: bottomRight.x, top: bottomRight.y - 36, bottom: bottomRight.y }]
       : [];
-    if (topLeft && reserved)
-      placed.push({ left: topLeft.x, right: topLeft.x + reserved.width, top: topLeft.y, bottom: topLeft.y + reserved.height });
+    placed.push(...corners);
     const drawn: [Pixel, Pixel][] = [];
     const labels: Feature<Point, Label>[] = [];
     const missed: Node[] = [];
@@ -207,27 +217,9 @@ export function layoutBubbles(
       // A marker outside the frame needs no name, and its line would lead nowhere.
       if (leavesFrame({ left: node.x, right: node.x, top: node.y, bottom: node.y })) continue;
 
-      if (namesOnly) {
-        // Names stand clear of the glow, on the side away from the nearest neighbour where possible.
-        for (const [dx, dy] of node.props.total > 1500 ? NAME_OFFSETS_WIDE : NAME_OFFSETS) {
-          const at = { x: node.x + dx * (width / 2 + 14), y: node.y + dy };
-          const box = { left: at.x - width / 2 - 4, right: at.x + width / 2 + 4, top: at.y - 9, bottom: at.y + 9 };
-          if (leavesFrame(box) || placed.some((other) => boxesOverlap(box, other))) continue;
-          if (nodes.some((other) => other !== node && other.props.total > 250 && boxHitsCircle(box, { ...other, r: 5 }, 0))) continue;
-          placed.push(box);
-          labels.push({
-            type: 'Feature',
-            geometry: { type: 'Point', coordinates: map.from(at) },
-            properties: { name: node.props.name, anchor: 'center', unusual: node.props.unusual },
-          });
-          break;
-        }
-        continue;
-      }
-
       const before = labels.length;
       placement: for (const distance of DISTANCES) {
-        for (const angle of DIRECTIONS) {
+        for (const angle of directions) {
           const cos = Math.cos(angle);
           const reach = node.r + LABEL_GAP + distance;
           const at = {
@@ -271,14 +263,15 @@ export function layoutBubbles(
   };
 
   // A name that found no room goes first on the next try; the tidiest map wins.
-  const rank = namesOnly ? (props: CountryBubble) => props.total : priority;
-  let order = [...nodes].sort((a, b) => rank(b.props) - rank(a.props));
-  let best = place(order);
-  for (let attempt = 0; attempt < RETRIES && best.missed.length > 0 && !namesOnly; attempt++) {
-    const { missed } = attempt ? place(order) : best;
-    order = [...missed, ...order.filter((node) => !missed.includes(node))];
-    const next = place(order);
+  let order = [...nodes].sort((a, b) => priority(b.props) - priority(a.props));
+  let best = place(order, DIRECTIONS);
+  let missed = best.missed;
+  for (let attempt = 0; attempt < RETRIES && missed.length > 0; attempt++) {
+    const failed = missed;
+    order = [...failed, ...order.filter((node) => !failed.includes(node))];
+    const next = place(order, attempt % 2 ? DIRECTIONS : LEFT_FIRST);
     if (next.cost < best.cost) best = next;
+    missed = next.missed;
   }
   const { labels, leaders } = best;
 

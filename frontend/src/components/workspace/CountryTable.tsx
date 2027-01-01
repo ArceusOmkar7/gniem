@@ -28,7 +28,7 @@ type Row = {
 type SortKey = 'country' | 'score' | 'change' | 'conflict' | 'events' | 'usual';
 
 const GRID =
-  'grid grid-cols-[minmax(0,1fr)_2.25rem_2.375rem_3rem_3rem] xl:grid-cols-[minmax(0,1fr)_2.25rem_2.375rem_3.125rem_3rem_3rem] items-center gap-x-2.5 px-4 sm:px-5';
+  'grid grid-cols-[minmax(0,1fr)_2.25rem_2.375rem_2.875rem_4.75rem] xl:grid-cols-[minmax(0,1fr)_2.25rem_2.375rem_3rem_2.875rem_4.75rem] items-center gap-x-2.5 px-4 sm:px-5';
 const PHONE_ROWS = 10;
 
 const COLUMNS: { key: SortKey; label: string; name: string }[] = [
@@ -47,6 +47,10 @@ const describe = ({ spike, reason }: UnusualCountry) =>
   spike
     ? `${spike.events.toLocaleString()} events in 24 hours, ${spike.baseline.toLocaleString()} on a typical day`
     : reason ?? 'Pattern differs from the last 90 days';
+
+/** One word for what the nightly model noticed when it wasn't volume. */
+const cause = ({ reason }: UnusualCountry) =>
+  /tone/i.test(reason ?? '') ? 'Tone' : /mention/i.test(reason ?? '') ? 'Mentions' : 'Pattern';
 
 const Change = ({ value }: { value: number | undefined }) => {
   if (value == null)
@@ -158,16 +162,18 @@ export const CountryTable = ({ className = '' }: { className?: string }) => {
           <div className={`${GRID} h-7 shrink-0 border-b border-line text-xs text-ink-3`}>
             {COLUMNS.map(({ key, label, name }) => {
               const active = sort.key === key;
+              const Arrow = sort.descending ? ArrowDown : ArrowUp;
               return (
                 <button
                   key={key}
                   type="button"
                   aria-label={`Sort by ${name}${active ? (sort.descending ? ', highest first' : ', lowest first') : ''}`}
                   onClick={() => setSort({ key, descending: active ? !sort.descending : true })}
-                  className={`h-full whitespace-nowrap hover:text-ink ${key === 'country' ? 'text-left' : 'text-right'} ${key === 'conflict' ? 'max-xl:hidden' : ''} ${
+                  className={`flex h-full items-center gap-0.5 whitespace-nowrap hover:text-ink ${key === 'country' ? '' : 'justify-end'} ${key === 'conflict' ? 'max-xl:hidden' : ''} ${
                     active ? 'font-semibold text-ink' : ''
                   }`}
                 >
+                  {active && <Arrow size={12} className="shrink-0" />}
                   {label}
                 </button>
               );
@@ -200,13 +206,15 @@ export const CountryTable = ({ className = '' }: { className?: string }) => {
                     className="flex items-center justify-end gap-1 text-ink tabular-nums"
                     title={row.unusual && describe(row.unusual)}
                   >
-                    {row.unusual?.spike ? (
+                    {row.unusual && (
                       <>
                         <UnusualMark className="size-3" />
-                        <span className="font-semibold">{row.unusual.spike.ratio.toFixed(1)}</span>
+                        {row.unusual.spike ? (
+                          <span className="font-semibold">{row.unusual.spike.ratio.toFixed(1)}</span>
+                        ) : (
+                          <span className="text-xs font-medium">{cause(row.unusual)}</span>
+                        )}
                       </>
-                    ) : (
-                      row.unusual && <span className="text-xs text-ink-2">Pattern</span>
                     )}
                   </span>
                   {onlyUnusual && row.unusual && (

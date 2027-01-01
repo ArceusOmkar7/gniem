@@ -55,7 +55,7 @@
      the coverage itself: who is named and in what tone; teal is volume. */
   --color-conflict: #f5806f;
   --color-elevated: #f0a860;
-  --color-elevated-deep: #f8c48d;
+  --color-elevated-deep: #ffe0b8;
   --color-caution: #e8c868;
   --color-good: #8bcf8f;
   --color-coop: #8dc77a;
@@ -112,7 +112,7 @@
 
   --color-conflict: #b73a2d;
   --color-elevated: #a2520c;
-  --color-elevated-deep: #6f3504;
+  --color-elevated-deep: #5f2d03;
   --color-caution: #7d5c00;
   --color-good: #2f7541;
   --color-coop: #3f7a34;

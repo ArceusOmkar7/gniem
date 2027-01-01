@@ -28,7 +28,7 @@ const DARK: MapPalette = {
   land: '#463c32',
   water: '#1b302d',
   space: '#1a1613',
-  ramp: ['#a877d6', '#c98bdc', '#eaa6d0', '#f9cdd0', '#fff4ea'],
+  ramp: ['#6a4a8f', '#a861b8', '#e07fb0', '#fbb89a', '#fff3d6'],
   volume: '#6fcdb7',
   quiet: '#b9a78f',
   conflict: '#f0705f',
@@ -81,11 +81,11 @@ const WEIGHT: ExpressionSpecification = [
 
 export function heatmapPaint(isDark: boolean): NonNullable<HeatmapLayerSpecification['paint']> {
   const { ramp } = mapPalette(isDark);
-  const alphas = [0.7, 0.8, 0.85, 0.92, 0.95];
+  const alphas = [0.42, 0.7, 0.82, 0.92, 0.97];
   return {
     'heatmap-weight': WEIGHT,
-    'heatmap-intensity': ['interpolate', ['linear'], ['zoom'], 0, 0.25, 1, 0.36, 2, 0.55, 4, 0.9, 9, 1.4],
-    'heatmap-radius': ['interpolate', ['linear'], ['zoom'], 0, 8, 1, 13, 3, 22, 6, 28, 9, 34],
+    'heatmap-intensity': ['interpolate', ['linear'], ['zoom'], 0, 0.34, 1, 0.52, 2, 0.55, 4, 0.9, 9, 1.4],
+    'heatmap-radius': ['interpolate', ['linear'], ['zoom'], 0, 8, 1, 12, 3, 21, 6, 28, 9, 34],
     'heatmap-color': [
       'interpolate', ['linear'], ['heatmap-density'],
       0, withAlpha(ramp[0], 0),
@@ -215,9 +215,9 @@ export function bubblePaint(isDark: boolean, onlyUnusual = false): NonNullable<C
     'circle-opacity': emphasis(onlyUnusual),
     'circle-stroke-opacity': emphasis(onlyUnusual),
     'circle-radius': countrySize(LOW_RADIUS, HIGH_RADIUS),
-    // Critical also gets an outline, so it never depends on telling red from orange.
+    // Outlines repeat the level: heavy for critical, fine for elevated, none below.
     'circle-stroke-width': ['case', ['>', score, 70], 2, 1],
-    'circle-stroke-color': ['case', ['>', score, 70], ink, water],
+    'circle-stroke-color': ['case', ['>', score, 50], ink, water],
   };
 }
 
@@ -244,12 +244,16 @@ export const bubbleLabelLayout: NonNullable<SymbolLayerSpecification['layout']> 
 export const leaderPaint = (isDark: boolean, onlyUnusual = false): NonNullable<LineLayerSpecification['paint']> => ({
   'line-color': mapPalette(isDark).label,
   'line-width': 0.75,
-  'line-opacity': emphasis(onlyUnusual),
+  'line-opacity': onlyUnusual ? ['case', ['to-boolean', ['get', 'unusual']], 1, 0] : 1,
 });
 
 export function bubbleLabelPaint(isDark: boolean, onlyUnusual = false): NonNullable<SymbolLayerSpecification['paint']> {
-  const { ink, land } = mapPalette(isDark);
-  return { 'text-color': ink, 'text-halo-color': land, 'text-halo-width': 1.25, 'text-opacity': emphasis(onlyUnusual) };
+  return {
+    'text-color': mapPalette(isDark).ink,
+    'text-halo-color': isDark ? 'rgba(18, 16, 13, 0.9)' : 'rgba(255, 253, 249, 0.92)',
+    'text-halo-width': 1,
+    'text-opacity': onlyUnusual ? ['case', ['to-boolean', ['get', 'unusual']], 1, 0] : 1,
+  };
 }
 
 /** Swaps Mapbox's country names out at the zooms where our own labels show. */
@@ -281,7 +285,7 @@ export function tuneBasemap(map: MapboxMap, isDark: boolean): boolean {
   for (const id of ['settlement-major-label', 'settlement-minor-label']) {
     if (map.getLayer(id)) map.setLayerZoomRange(id, COUNTRY_MAX_ZOOM, 22);
   }
-  for (const id of ['water-point-label', 'water-line-label']) {
+  for (const id of ['water-point-label', 'water-line-label', 'state-label']) {
     if (map.getLayer(id)) map.setLayerZoomRange(id, COUNTRY_MAX_ZOOM, 22);
   }
   for (const id of ['country-label', 'settlement-major-label']) {

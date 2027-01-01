@@ -65,6 +65,7 @@ function App() {
     setGeoFilter,
     scope,
     selectedCountry,
+    setSelectedEvent,
     isDarkTheme,
     setIsDarkTheme,
   } = useStore();
@@ -170,7 +171,7 @@ function App() {
   const activeFilterCount = [
     activeCategory !== 'ALL',
     activeThemeCategory !== null && activeCategory !== 'POPULAR',
-    geoFilter.countryCode,
+    geoFilter.countryCode ?? scope,
     geoFilter.stateName,
     geoFilter.cityName,
   ].filter(Boolean).length;
@@ -180,6 +181,7 @@ function App() {
     setEventRootCodes(null);
     setActiveThemeCategory(null);
     setGeoFilter({ countryCode: null, stateName: null, cityName: null });
+    if (scope) setSelectedEvent(null);
   };
 
   const categoryLabel = CATEGORIES.find((category) => category.value === activeCategory)?.label ?? 'All';
@@ -223,7 +225,7 @@ function App() {
           onClick={() => setShowMobileFilters((open) => !open)}
           aria-expanded={showMobileFilters}
           aria-label="Filters"
-          className="on-brand control max-sm:order-1 xl:hidden"
+          className="on-brand control max-sm:order-1 max-sm:flex-1 max-sm:justify-center xl:hidden"
         >
           <ListFilter size={14} className="text-ink-3" />
           Filters
@@ -295,7 +297,12 @@ function App() {
         <main className="flex min-w-0 flex-1 flex-col">
           {viewMode === 'overview' ? (
             <div className="flex min-h-0 flex-1 flex-col gap-px overflow-y-auto bg-line max-lg:*:shrink-0">
-              <Headline themeCategory={activeThemeCategory} />
+              <Headline
+                themeCategory={activeThemeCategory}
+                filterLabel={
+                  activeCategory !== 'ALL' ? categoryLabel.toLowerCase() : activeThemeCategory ? 'matching' : undefined
+                }
+              />
               <CountryTable className="lg:hidden" />
               <MinimalEventMap themeCategory={activeThemeCategory} className="hidden min-h-64 flex-[1.15] lg:block 2xl:flex-[1.7]" />
               <Timeline themeCategory={activeThemeCategory} className="shrink-0" />
@@ -334,7 +341,7 @@ function App() {
         </main>
 
         {/* The rail: the country table, or whatever was opened from it. */}
-        <div className="flex shrink-0 flex-col border-line max-lg:contents lg:w-96 lg:border-l xl:w-114">
+        <div className="flex shrink-0 flex-col border-line max-lg:contents lg:w-96 lg:border-l xl:w-120">
           <CountryTable className={selectedCountry ? 'hidden' : 'flex-1 max-lg:hidden'} />
           <IntelligencePanel />
         </div>
@@ -347,7 +354,7 @@ function App() {
             role="dialog"
             aria-modal="true"
             aria-label="System"
-            className="absolute inset-y-0 right-0 flex w-full animate-drawer sm:w-96 xl:w-114 flex-col border-l border-line bg-panel shadow-pop"
+            className="absolute inset-y-0 right-0 flex w-full animate-drawer sm:w-96 xl:w-120 flex-col border-l border-line bg-panel shadow-pop"
           >
             <div className="flex h-14 shrink-0 items-center justify-between border-b border-line pr-3 pl-5">
               <h2 className="text-base font-semibold">System</h2>

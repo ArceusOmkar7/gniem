@@ -10,6 +10,7 @@ import { formatName, formatPercent, formatSigned, hostname } from '../../lib/for
 import { goldsteinLabel, signText, toneLabel } from '../../lib/severity';
 import type { Event, EventAnalysis } from '../../types';
 import { ToneScale } from '../ambient/SentimentPanel';
+import { KindMark } from '../ui/KindMark';
 import { InfoTip } from '../ui/InfoTip';
 import { GLOSSARY } from '../../lib/glossary';
 import { PanelSection, Tag } from './PanelSection';
@@ -59,7 +60,7 @@ export const EventDetail = ({ event }: { event: Event }) => {
           {quad && (
             <Fact label="Class">
               <span className="inline-flex items-center gap-2">
-                <span className="size-2 rounded-full" style={{ background: quad.color }} />
+                <KindMark kind={(event.quad_class ?? 0) > 2 ? 'conflict' : 'cooperative'} />
                 {quad.label}
               </span>
             </Fact>

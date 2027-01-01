@@ -8,7 +8,7 @@ import { useStore } from '../../store/useStore';
 import { COUNTRY_MAX_ZOOM, MAP_FONT, mapPalette, showBaseCountryLabels, tuneBasemap, overviewView } from '../../lib/mapStyle';
 import { UnusualMark } from '../ui/UnusualTag';
 import { BubbleTooltip, type HoveredBubble } from './BubbleTooltip';
-import type { Bounds } from '../../lib/layoutBubbles';
+import type { Bounds, Reserved } from '../../lib/layoutBubbles';
 import { COUNTRY_BUBBLE_LAYER, CountryBubbles } from './CountryBubbles';
 import { MapUnavailable } from './MapUnavailable';
 import { SelectedCountry } from './SelectedCountry';
@@ -16,10 +16,10 @@ import { SelectedCountry } from './SelectedCountry';
 const TOKEN = import.meta.env.VITE_MAPBOX_ACCESS_TOKEN;
 const HAS_TOKEN = typeof TOKEN === 'string' && TOKEN.trim().length > 0;
 const FOCUS_ZOOM = 3;
-/** Room the key takes in the top-left corner, in px, so no label hides behind it. */
-const KEY = { width: 440, height: 48 };
-/** With a country in focus the button opposite the key needs the rest of the strip. */
-const STRIP = { width: 4000, height: 50 };
+/** Overlay corners in px: the key, Mapbox's logo, and the whole top strip once a button joins the key. */
+const LOGO: Reserved = { corner: 'bottom-left', width: 104, height: 36 };
+const KEY: Reserved[] = [{ corner: 'top-left', width: 440, height: 48 }, LOGO];
+const STRIP: Reserved[] = [{ corner: 'top-left', width: 4000, height: 50 }, LOGO];
 
 type MinimalEventMapProps = {
   themeCategory: string | null;
@@ -149,7 +149,9 @@ export const MinimalEventMap = ({ themeCategory, className = '' }: MinimalEventM
               {keys.map((key) => (
                 <li key={key.label} className="flex items-center gap-1.5">
                   <span
-                    className={`size-2.5 rounded-full ${key.label === 'Critical' ? 'ring-1 ring-ink' : ''}`}
+                    className={`size-2.5 rounded-full ${
+                      key.label === 'Critical' ? 'ring-2 ring-ink' : key.label === 'Elevated' ? 'ring-1 ring-ink' : ''
+                    }`}
                     style={{ background: key.color }}
                   />
                   {key.label}

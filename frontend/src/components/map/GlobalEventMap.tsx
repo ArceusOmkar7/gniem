@@ -24,6 +24,7 @@ import type { Bounds } from '../../lib/layoutBubbles';
 import { Segmented } from '../ui/Segmented';
 import { BubbleTooltip, type HoveredBubble } from './BubbleTooltip';
 import { COUNTRY_BUBBLE_LAYER, CountryBubbles } from './CountryBubbles';
+import { HeatmapNames } from './HeatmapNames';
 import { MapLegend } from './MapLegend';
 import { MapUnavailable } from './MapUnavailable';
 import { SelectedCountry } from './SelectedCountry';
@@ -316,7 +317,7 @@ export const GlobalEventMap: React.FC<{ themeCategory?: string | null }> = ({ th
     }
   };
 
-  // Our own labels stand in for Mapbox's, except over the "popular" view.
+  // Our own labels stand in for Mapbox's except over the "popular" view.
   const styleBasemap = useCallback(() => {
     const map = mapRef.current?.getMap();
     if (!map?.getLayer('land')) return;
@@ -438,12 +439,13 @@ export const GlobalEventMap: React.FC<{ themeCategory?: string | null }> = ({ th
           </Source>
         )}
 
+        <HeatmapNames data={bubbles} show={!showOnlyPopular && mapMode === 'heatmap'} />
         <CountryBubbles
           data={bubbles}
           zoom={viewState.zoom}
           bounds={projection === 'mercator' ? frame : undefined}
           globeCenter={projection === 'globe' ? [viewState.longitude, viewState.latitude] : undefined}
-          show={showOnlyPopular ? 'none' : mapMode === 'clusters' ? 'bubbles' : 'names'}
+          show={!showOnlyPopular && mapMode === 'clusters'}
         />
       </Map>
 

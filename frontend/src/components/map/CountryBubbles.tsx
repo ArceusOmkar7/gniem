@@ -12,7 +12,7 @@ import {
   leaderPaint,
   unusualRingPaint,
 } from '../../lib/mapStyle';
-import { flatProjection, globeProjection, layoutBubbles, type Bounds } from '../../lib/layoutBubbles';
+import { flatProjection, globeProjection, layoutBubbles, type Bounds, type Reserved } from '../../lib/layoutBubbles';
 
 export const COUNTRY_BUBBLE_LAYER = 'country-bubbles';
 /** Below this zoom the world is phone-sized, and only countries that stand out are drawn. */
@@ -29,7 +29,7 @@ export const CountryBubbles = ({
   globeCenter,
   bounds,
   reserved,
-  show = 'bubbles',
+  show = true,
 }: {
   data: FeatureCollection<Point, CountryBubble>;
   zoom: number;
@@ -37,10 +37,9 @@ export const CountryBubbles = ({
   globeCenter?: [number, number];
   /** Visible area, for a map small enough that labels could be cut off. */
   bounds?: Bounds;
-  /** Top-left corner taken by an overlay; labels keep out of it. */
-  reserved?: { width: number; height: number };
-  /** "names" keeps only the country names, for reading a heatmap. */
-  show?: 'bubbles' | 'names' | 'none';
+  /** Corners taken by overlays. Nothing is drawn half-hidden behind them. */
+  reserved?: Reserved[];
+  show?: boolean;
 }) => {
   const { isDarkTheme, onlyUnusual } = useStore();
 
@@ -52,11 +51,10 @@ export const CountryBubbles = ({
     const features = step < COMPACT_ZOOM ? data.features.filter((f) => standsOut(f.properties)) : data.features;
     const projection =
       lon !== undefined && lat !== undefined ? globeProjection(step, [lon, lat]) : flatProjection(step);
-    return layoutBubbles({ ...data, features }, projection, step, { namesOnly: show === 'names', bounds, reserved });
-  }, [data, step, lon, lat, bounds, reserved, show]);
+    return layoutBubbles({ ...data, features }, projection, step, { bounds, reserved });
+  }, [data, step, lon, lat, bounds, reserved]);
 
-  const marks = show === 'bubbles' ? 'visible' : 'none';
-  const names = show === 'none' ? 'none' : 'visible';
+  const marks = show ? 'visible' : 'none';
 
   return (
     <>
@@ -91,7 +89,7 @@ export const CountryBubbles = ({
           id="country-bubble-labels"
           type="symbol"
           maxzoom={COUNTRY_MAX_ZOOM}
-          layout={{ ...bubbleLabelLayout, visibility: names }}
+          layout={{ ...bubbleLabelLayout, visibility: marks }}
           paint={bubbleLabelPaint(isDarkTheme, onlyUnusual)}
         />
       </Source>

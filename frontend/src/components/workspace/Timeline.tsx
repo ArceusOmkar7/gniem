@@ -7,7 +7,7 @@ import type { KeyboardEvent, PointerEvent } from 'react';
 
 import { useDailyTrend } from '../../hooks/useDailyTrend';
 import { DATE_PRESETS, useDateWindow } from '../../hooks/useDateWindow';
-import { formatDate, formatDay, formatPercent, formatRange } from '../../lib/format';
+import { formatCompact, formatDate, formatDay, formatPercent, formatRange } from '../../lib/format';
 
 type Drag = { mode: 'new' | 'move' | 'start' | 'end'; from: number; range: [number, number]; moved: boolean };
 
@@ -129,6 +129,11 @@ export const Timeline = ({ themeCategory, className = '' }: { themeCategory: str
       {isError ? (
         <p className="flex h-14 items-center text-xs text-ink-3">Daily counts didn’t load. They will retry on the next refresh.</p>
       ) : (
+        <div className="relative pl-8">
+        <div className="absolute top-0 bottom-4 left-0 flex flex-col justify-between text-[0.6875rem] leading-none text-ink-3 tabular-nums" aria-hidden="true">
+          <span title="Busiest day">{data ? formatCompact(peak) : ''}</span>
+          <span>{data ? 0 : ''}</span>
+        </div>
         <div
           ref={trackRef}
           onPointerDown={onPointerDown}
@@ -141,7 +146,7 @@ export const Timeline = ({ themeCategory, className = '' }: { themeCategory: str
           onPointerLeave={() => setHovered(null)}
           className="relative h-14 cursor-crosshair touch-pan-y select-none"
         >
-          <div className="absolute inset-x-0 top-0 bottom-4 flex items-end" aria-hidden="true">
+          <div className="absolute inset-x-0 top-0 bottom-4 flex items-end border-y border-line" aria-hidden="true">
             {days.map((day, i) => {
               const active = i >= from && i <= to;
               return (
@@ -200,6 +205,7 @@ export const Timeline = ({ themeCategory, className = '' }: { themeCategory: str
               ) : null
             )}
           </div>
+        </div>
         </div>
       )}
     </section>

@@ -8,7 +8,7 @@ import { SearchableDropdown, type DropdownOption } from './SearchableDropdown';
 
 /** Country, then state, then city. Each level appears once the one above is set. */
 export const GeoFilterBar = () => {
-  const { dateRange, dateWindowReady, geoFilter, setGeoFilter } = useStore();
+  const { dateRange, dateWindowReady, geoFilter, setGeoFilter, scope, setSelectedEvent } = useStore();
   const { countryCode: country, stateName, cityName } = geoFilter;
   const { countries } = useCountries();
 
@@ -56,10 +56,14 @@ export const GeoFilterBar = () => {
     <>
       <SearchableDropdown
         title="Country"
-        value={country}
+        // An open country narrows the lists too, so the control has to say so.
+        value={country ?? scope}
         options={countryOptions}
-        placeholder={country ?? 'Global'}
-        onChange={(value) => setGeoFilter({ countryCode: value, stateName: null, cityName: null })}
+        placeholder={country ?? scope ?? 'Global'}
+        onChange={(value) => {
+          setSelectedEvent(null);
+          setGeoFilter({ countryCode: value, stateName: null, cityName: null });
+        }}
       />
       {country && (
         <SearchableDropdown

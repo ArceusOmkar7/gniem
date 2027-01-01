@@ -1,14 +1,15 @@
 import { usePulse } from '../../hooks/usePulse';
 import { formatSigned } from '../../lib/format';
 import { toneLabel } from '../../lib/severity';
+import { KindMark } from '../ui/KindMark';
 import { InfoTip } from '../ui/InfoTip';
 import { GLOSSARY } from '../../lib/glossary';
 import { Panel, PanelMessage, SkeletonRows } from '../ui/Panel';
 
 const PARTS = [
-  { key: 'hostile', label: 'Conflict', note: 'Verbal or material', bar: 'bg-conflict-fill' },
-  { key: 'neutral', label: 'Neutral', note: 'Statements and talks', bar: 'bg-neutral' },
-  { key: 'positive', label: 'Cooperative', note: 'Aid, agreements', bar: 'bg-coop' },
+  { key: 'hostile', label: 'Conflict', note: 'Verbal or material', bar: 'bg-conflict-fill', kind: 'conflict' },
+  { key: 'neutral', label: 'Neutral', note: 'Statements and talks', bar: 'bg-neutral', kind: 'neutral' },
+  { key: 'positive', label: 'Cooperative', note: 'Aid, agreements', bar: 'bg-coop', kind: 'cooperative' },
 ] as const;
 
 /** GDELT tone runs -100..100, but global averages stay well inside ±10. */
@@ -47,11 +48,11 @@ export const SentimentPanel = ({
           <dl className="mt-2 flex flex-col divide-y divide-line">
             {shown.map((part) => (
               <div key={part.key} className="flex h-11 items-center gap-3">
-                <span className={`size-2 shrink-0 rounded-full ${part.bar}`} />
+                <KindMark kind={part.kind} />
                 <dt className="flex-1 text-ui text-ink">
                   {part.label} <span className="ml-1 text-xs text-ink-3">{part.note}</span>
                 </dt>
-                <dd className="text-sm font-medium text-ink tabular-nums">{sentiment[part.key].toFixed(1)}%</dd>
+                <dd className="text-sm font-medium text-ink tabular-nums">{Math.round(sentiment[part.key])}%</dd>
               </div>
             ))}
           </dl>
