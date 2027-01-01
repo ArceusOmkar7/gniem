@@ -14,6 +14,7 @@ type MapPalette = {
   volume: string;
   /** Countries below an elevated threat score. */
   quiet: string;
+  quietEdge: string;
   conflict: string;
   elevated: string;
   coop: string;
@@ -30,7 +31,8 @@ const DARK: MapPalette = {
   space: '#1a1613',
   ramp: ['#bd78a4', '#d9789a', '#ee8d80', '#fbc18a', '#fff3d6'],
   volume: '#6fcdb7',
-  quiet: '#b9a78f',
+  quiet: '#8b7e6c',
+  quietEdge: '#d2c2aa',
   conflict: '#f0705f',
   elevated: '#f0a24f',
   coop: '#8dc77a',
@@ -47,7 +49,8 @@ const LIGHT: MapPalette = {
   space: '#f5eee2',
   ramp: ['#c98fd0', '#aa5fb4', '#87409a', '#61277a', '#3a1250'],
   volume: '#0f7a6b',
-  quiet: '#a08d74',
+  quiet: '#cdbfa9',
+  quietEdge: '#7d6c57',
   conflict: '#d6493a',
   elevated: '#ea9436',
   coop: '#3f7a34',
@@ -81,7 +84,7 @@ const WEIGHT: ExpressionSpecification = [
 
 export function heatmapPaint(isDark: boolean): NonNullable<HeatmapLayerSpecification['paint']> {
   const { ramp } = mapPalette(isDark);
-  const alphas = [0.5, 0.72, 0.82, 0.92, 0.97];
+  const alphas = [0.36, 0.68, 0.82, 0.92, 0.97];
   return {
     'heatmap-weight': WEIGHT,
     'heatmap-intensity': ['interpolate', ['linear'], ['zoom'], 0, 0.3, 1, 0.25, 2, 0.55, 4, 0.9, 9, 1.4],
@@ -208,17 +211,17 @@ const emphasis = (onlyUnusual: boolean): ExpressionSpecification | number =>
   onlyUnusual ? ['case', ['to-boolean', ['get', 'unusual']], 1, 0.22] : 1;
 
 export function bubblePaint(isDark: boolean, onlyUnusual = false): NonNullable<CircleLayerSpecification['paint']> {
-  const { quiet, elevated, conflict, ink } = mapPalette(isDark);
+  const { quiet, quietEdge, elevated, conflict, ink } = mapPalette(isDark);
   const score: ExpressionSpecification = ['coalesce', ['get', 'score'], 0];
   const color: ExpressionSpecification = ['case', ['>', score, 70], conflict, ['>', score, 50], elevated, quiet];
   return {
     'circle-color': color,
-    'circle-opacity': onlyUnusual ? emphasis(true) : ['case', ['>', score, 50], 1, 0.38],
+    'circle-opacity': emphasis(onlyUnusual),
     'circle-stroke-opacity': emphasis(onlyUnusual),
     'circle-radius': countrySize(LOW_RADIUS, HIGH_RADIUS),
-    // The level never rests on hue alone: solid with an outline above 50, see-through below.
+    // The level never rests on hue alone: a bright outline above 50, a muted body below.
     'circle-stroke-width': ['case', ['>', score, 70], 2, ['>', score, 50], 1, 1.5],
-    'circle-stroke-color': ['case', ['>', score, 50], ink, quiet],
+    'circle-stroke-color': ['case', ['>', score, 50], ink, quietEdge],
   };
 }
 
@@ -235,7 +238,7 @@ export function unusualRingPaint(isDark: boolean): NonNullable<CircleLayerSpecif
 export const bubbleLabelLayout: NonNullable<SymbolLayerSpecification['layout']> = {
   'text-field': ['get', 'name'],
   'text-font': ['DIN Pro Medium', 'Arial Unicode MS Regular'],
-  'text-size': 12,
+  'text-size': 11.5,
   'text-anchor': ['get', 'anchor'],
   'text-max-width': 20,
   'text-allow-overlap': true,

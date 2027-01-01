@@ -18,7 +18,10 @@
   - Red (`conflict`), orange (`elevated`), yellow (`caution`): conflict and threat only.
   - Green (`coop`, `good`): cooperative events and healthy states.
   - Teal (`accent`): interaction and event volume.
-  - Mauve (`violet`): people named in the coverage, and heatmap density.
+  - Mauve (`violet`): people named in the coverage.
+  - Event kinds also have a shape (`KindMark`): diamond for conflict, square for neutral, circle for cooperative.
+- **Layout:** the page is one workspace of panes split by hairlines, not cards. The country table sits on the right; an open country or event takes its place, so nothing else moves.
+- **Scope:** opening a country sets `scope` in the store. Lists and charts read it through `useScopedGeo()`; the map and the country table do not.
 - **Threat Level Thresholds:**
   - 0-30: LOW (Green)
   - 31-50: MODERATE (Amber)

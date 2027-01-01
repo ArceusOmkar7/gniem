@@ -9,8 +9,8 @@ const Swatch = ({ color, diameter }: { color: string; diameter: number }) => (
   <span className="block shrink-0 rounded-full" style={{ width: diameter, height: diameter, background: color }} />
 );
 
-/** Countries below 51: see-through, so they never compete with the solid ones. */
-const QuietSwatch = () => <span className="block size-2.5 rounded-full border-[1.5px] border-quiet bg-quiet/38" />;
+/** Countries below 51: muted, so they never compete with the ones above. */
+const QuietSwatch = () => <span className="block size-2.5 rounded-full border-[1.5px] border-quiet-edge bg-quiet" />;
 /** Hollow, so the scale can't be mistaken for a marker. */
 const SizeSwatch = ({ diameter }: { diameter: number }) => (
   <span className="block shrink-0 rounded-full border border-ink-3" style={{ width: diameter, height: diameter }} />
@@ -28,7 +28,7 @@ export const CountryKey = ({ zoom, className = '' }: { zoom: number; className?:
       <Key mark={<span className="rounded-full ring-1 ring-ink"><Swatch color={palette.elevated} diameter={9} /></span>}>Elevated {range('51+')}</Key>
       <Key mark={<QuietSwatch />}>Lower</Key>
       {isCurrent && <Key mark={<UnusualMark />}>Unusual</Key>}
-      <li className="mt-0.5 flex items-center gap-1.5 border-t border-line pt-2 text-xs text-ink-3 tabular-nums">
+      <li className="mt-0.5 flex items-center gap-1.5 border-t border-line pt-2 text-xs whitespace-nowrap text-ink-3 tabular-nums">
         <span className="flex min-w-4 shrink-0 justify-center">
           <SizeSwatch diameter={countryRadius(1000, zoom) * 2} />
         </span>

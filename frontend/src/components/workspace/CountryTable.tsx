@@ -58,8 +58,8 @@ const cause = ({ reason }: UnusualCountry) =>
 const Change = ({ value }: { value: number | undefined }) => {
   if (value == null)
     return (
-      <span className="text-xs text-ink-3" title="Not compared: weekly change covers the 20 busiest countries">
-        n/a
+      <span className="text-line-strong" title="Not compared: weekly change covers the 20 busiest countries">
+        –
       </span>
     );
   if (value === 0) return <span className="text-ink-3">0</span>;

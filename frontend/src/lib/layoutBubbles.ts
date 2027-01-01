@@ -30,7 +30,7 @@ const pen = typeof document === 'undefined' ? null : document.createElement('can
 /** Measured in the font the map draws with, so lines really do clear the names. */
 const textWidth = (name: string) => {
   if (!pen) return name.length * 6.5;
-  pen.font = '500 12px "Inter Variable", sans-serif';
+  pen.font = '500 11.5px "Inter Variable", sans-serif';
   return pen.measureText(name).width + 3;
 };
 const LABEL_GAP = 6;
@@ -274,7 +274,7 @@ export function layoutBubbles(
             continue;
           // A name must not look as if it belongs to some other marker, least of all one without a name.
           if (nodes.some((other) => other !== node && silent.has(other) && boxHitsCircle(box, other, CLEAR_OF_SILENT))) continue;
-          const confusing = nodes.some((other) => other !== node && boxHitsCircle(box, other, Math.min(LABEL_GAP + distance + 1, CLEAR_OF_OTHERS)));
+          const confusing = nodes.some((other) => other !== node && boxHitsCircle(box, other, distance ? Math.min(LABEL_GAP + distance + 1, CLEAR_OF_OTHERS) : CLEAR_OF_OTHERS - 2));
           if (confusing && !tolerant) continue;
           if (drawn.some(([from, to]) => segmentHitsBox(from, to, box))) continue;
 
@@ -287,6 +287,8 @@ export function layoutBubbles(
             if (drawn.some(([from, to]) => segmentsCross(edge, end, from, to))) continue;
           }
 
+          // The countries people look for first read best straight across from their marker.
+          if ((node.props.score ?? 0) > 70 && Math.abs(cos) < 0.99) confusion += 1;
           if (confusing) confusion += standsOut(node.props) ? 2 : 1;
           placed.push(box);
           labels.push({

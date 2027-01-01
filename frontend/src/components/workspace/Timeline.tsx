@@ -192,8 +192,8 @@ export const Timeline = ({ themeCategory, className = '' }: { themeCategory: str
                   aria-valuenow={edge === 'start' ? from : to}
                   aria-valuetext={formatDate(dayAt(edge === 'start' ? from : to))}
                   onKeyDown={onHandleKey(edge)}
-                  className={`absolute top-1/2 h-6 w-1 -translate-y-1/2 cursor-ew-resize rounded-full bg-accent before:absolute before:-inset-x-2.5 before:-inset-y-4 pointer-coarse:before:-inset-x-5 ${
-                    edge === 'start' ? '-left-[5px]' : '-right-[5px]'
+                  className={`absolute top-1/2 h-6 w-1 -translate-y-1/2 cursor-ew-resize rounded-full bg-ink before:absolute before:-inset-x-2.5 before:-inset-y-4 pointer-coarse:before:-inset-x-5 ${
+                    edge === 'start' ? '-left-[2.5px]' : '-right-[2.5px]'
                   }`}
                 />
               ))}

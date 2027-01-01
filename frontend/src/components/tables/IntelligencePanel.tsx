@@ -5,7 +5,7 @@ import { useStore } from '../../store/useStore';
 import { useCountries } from '../../hooks/useCountries';
 import { useThreats } from '../../hooks/useThreats';
 import { eventLabel } from '../../lib/gdelt-lookups';
-import { formatDate, formatRange, headlineFromUrl, hostname } from '../../lib/format';
+import { formatDate, headlineFromUrl, hostname } from '../../lib/format';
 import { CountryName } from '../ui/CountryName';
 import { EventDetail } from './EventDetail';
 import { RegionalDossier } from './RegionalDossier';
@@ -15,7 +15,7 @@ import { RegionalDossier } from './RegionalDossier';
  * country table, so nothing else on the page moves; on phones it covers the page.
  */
 export const IntelligencePanel = () => {
-  const { selectedEvent, setSelectedEvent, selectedCountry, setSelectedCountry, scope, dateRange, eventQueue } = useStore();
+  const { selectedEvent, setSelectedEvent, selectedCountry, setSelectedCountry, scope, eventQueue } = useStore();
   const { nameOf } = useCountries();
   const { threats } = useThreats();
   const scrollRef = useRef<HTMLDivElement>(null);
@@ -130,7 +130,6 @@ export const IntelligencePanel = () => {
               <h2 className="flex font-serif text-2xl leading-8 font-semibold text-ink">
                 <CountryName display={nameOf(selectedCountry)} code={selectedCountry} />
               </h2>
-              <p className="mt-0.5 text-ui text-ink-3 tabular-nums">{formatRange(dateRange[0], dateRange[1])}</p>
             </>
           )}
         </header>
