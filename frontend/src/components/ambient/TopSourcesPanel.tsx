@@ -13,7 +13,7 @@ export const TopSourcesPanel = ({
   const changeOf = useCoverageChange('sources', themeCategory);
 
   return (
-    <Panel title="Top sources" note="events, change on the period before" className={className}>
+    <Panel title="Top sources" note="events, vs before" className={className}>
       {isError ? (
         <PanelMessage title="Sources didn’t load" detail="They will retry on the next refresh." />
       ) : !data ? (
