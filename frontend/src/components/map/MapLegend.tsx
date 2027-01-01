@@ -49,6 +49,20 @@ export const CountryKey = ({ zoom, className = '' }: { zoom: number; className?:
   );
 };
 
+/** The same key as one line, for under the small map on a phone. */
+export const CountryKeyLine = ({ className = '' }: { className?: string }) => {
+  const palette = mapPalette(useStore().isDarkTheme);
+  const { isCurrent } = useDateWindow();
+  return (
+    <ul className={`flex items-center justify-between px-4 ${className}`}>
+      <Key mark={<span className="rounded-full ring-2 ring-ink"><Swatch color={palette.conflict} diameter={9} /></span>}>Critical</Key>
+      <Key mark={<span className="rounded-full ring-1 ring-ink"><Swatch color={palette.elevated} diameter={9} /></span>}>Elevated</Key>
+      <Key mark={<QuietSwatch />}>Lower</Key>
+      {isCurrent && <Key mark={<UnusualMark />}>Unusual</Key>}
+    </ul>
+  );
+};
+
 const Sizes = ({ sizes, radius, color }: { sizes: number[]; radius: (n: number) => number; color: string }) => (
   <div className="mt-3 flex items-end justify-between px-1 max-sm:hidden">
     {sizes.map((size) => (

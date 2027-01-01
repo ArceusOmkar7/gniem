@@ -20,13 +20,16 @@ import {
   volumeCirclePaint,
   worldView,
 } from '../../lib/mapStyle';
-import type { Bounds } from '../../lib/layoutBubbles';
+import type { Bounds, Reserved } from '../../lib/layoutBubbles';
 import { Segmented } from '../ui/Segmented';
 import { BubbleTooltip, type HoveredBubble } from './BubbleTooltip';
 import { COUNTRY_BUBBLE_LAYER, CountryBubbles } from './CountryBubbles';
 import { MapLegend } from './MapLegend';
 import { MapUnavailable } from './MapUnavailable';
 import { SelectedCountry } from './SelectedCountry';
+
+/** The key in the bottom-left corner, in px. */
+const KEY: Reserved[] = [{ corner: 'bottom-left', width: 176, height: 196 }];
 
 type BBox = { n: number; s: number; e: number; w: number };
 type PointCollection = FeatureCollection<Point>;
@@ -442,6 +445,7 @@ export const GlobalEventMap: React.FC<{ themeCategory?: string | null }> = ({ th
           data={bubbles}
           zoom={viewState.zoom}
           bounds={projection === 'mercator' ? frame : undefined}
+          reserved={KEY}
           globeCenter={projection === 'globe' ? [viewState.longitude, viewState.latitude] : undefined}
           show={showOnlyPopular ? 'none' : mapMode === 'clusters' ? 'bubbles' : 'names'}
         />

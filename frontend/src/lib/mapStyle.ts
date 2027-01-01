@@ -9,7 +9,7 @@ type MapPalette = {
   land: string;
   water: string;
   space: string;
-  /** Event density, low to high, in the volume hue. */
+  /** Event density, low to high. */
   ramp: [string, string, string, string, string];
   volume: string;
   /** Countries below an elevated threat score. */
@@ -32,7 +32,7 @@ const DARK: MapPalette = {
   land: '#463c32',
   water: '#1b302d',
   space: '#1a1613',
-  ramp: ['#8a7250', '#b4956a', '#d8bd8c', '#f1dfb9', '#fffaf0'],
+  ramp: ['#8a5432', '#c07a36', '#e6ab4e', '#f8da92', '#fff8e6'],
   volume: '#c4ab84',
   quiet: '#8b7e6c',
   quietEdge: '#d2c2aa',
@@ -51,7 +51,7 @@ const LIGHT: MapPalette = {
   land: '#fdf9f1',
   water: '#bddcd4',
   space: '#f5eee2',
-  ramp: ['#dcc194', '#c49f63', '#a27a3e', '#765324', '#462d10'],
+  ramp: ['#f0c98f', '#de9a4a', '#b5672a', '#7d3d1a', '#45200e'],
   volume: '#a07f49',
   quiet: '#cdbfa9',
   quietEdge: '#7d6c57',
@@ -275,7 +275,7 @@ export function showBaseCountryLabels(map: MapboxMap, everyZoom: boolean) {
 /** A heatmap needs a darker (or plainer) ground than the bubbles do. */
 export function setHeatmapGround(map: MapboxMap, isDark: boolean, active: boolean) {
   if (map.getLayer('land')?.type !== 'background') return;
-  map.setPaintProperty('land', 'background-color', active && isDark ? '#2c2926' : mapPalette(isDark).land);
+  map.setPaintProperty('land', 'background-color', active && isDark ? '#25292a' : mapPalette(isDark).land);
 }
 
 /**

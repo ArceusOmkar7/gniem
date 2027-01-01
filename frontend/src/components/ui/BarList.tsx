@@ -17,7 +17,7 @@ const Change = ({ value }: { value: number | null | undefined }) => {
   return (
     <span
       className={`text-xs ${Math.abs(percent) >= 20 ? 'font-semibold text-ink' : 'text-ink-3'}`}
-      title="Against the period before"
+      title="Against the period before. Bold from 20% up or down."
     >
       {percent > 0 ? '+' : percent < 0 ? '−' : ''}
       {Math.abs(percent)}%

@@ -161,7 +161,7 @@ export const RegionalDossier = ({ countryCode }: { countryCode: string }) => {
       <PanelSection title="Threat score" info={<InfoTip label="threat score">{GLOSSARY.threat}</InfoTip>}>
         {risk && severity ? (
           <>
-            <div className="flex items-baseline gap-3">
+            <div className="flex items-center gap-3">
               <span className="text-4xl leading-none font-semibold tracking-[-0.03em] text-ink tabular-nums">{risk.score}</span>
               <span
                 className={`rounded-control px-2 py-0.5 text-ui font-semibold ${

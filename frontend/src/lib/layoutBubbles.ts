@@ -19,6 +19,7 @@ const ITERATIONS = 90;
 /** Pull towards the true position on every step, so bubbles only move as far as they must. */
 const HOME_PULL = 0.04;
 
+const EDGE = 12;
 const RETRIES = 400;
 /** A missing name is as bad as this many pixels of leader line. */
 const MISSED_COST = 110;
@@ -201,8 +202,10 @@ export function layoutBubbles(
           bottom: corner === 'bottom-left' ? bottomRight.y : topLeft.y + height,
         }))
       : [];
-    /** A marker half behind a control says less than none. */
-  const covered = ({ x, y }: Pixel) => corners.some((box) => x > box.left && x < box.right && y > box.top && y < box.bottom);
+    /** A marker half behind a control, or sliced by the bottom edge, says less than none. */
+  const covered = ({ x, y }: Pixel) =>
+    corners.some((box) => x > box.left && x < box.right && y > box.top && y < box.bottom) ||
+    (!!bottomRight && y < bottomRight.y + EDGE && y > bottomRight.y - EDGE);
 
   const nodes = data.features
     .map((feature) => {
@@ -297,7 +300,7 @@ export function layoutBubbles(
           }
 
           // The countries people look for first read best straight across from their marker.
-          if ((node.props.score ?? 0) > 70 && Math.abs(cos) < 0.99) confusion += 1;
+          if ((node.props.score ?? 0) > 70 && Math.abs(cos) < 0.99) confusion += 3;
           if (confusing) confusion += standsOut(node.props) ? 2 : 1;
           placed.push(box);
           labels.push({

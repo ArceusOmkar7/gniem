@@ -11,6 +11,7 @@ import { SentimentPanel } from './components/ambient/SentimentPanel';
 import { TopEntitiesPanel } from './components/ambient/TopEntitiesPanel';
 import { TopSourcesPanel } from './components/ambient/TopSourcesPanel';
 import { GlobalEventMap } from './components/map/GlobalEventMap';
+import { CountryKeyLine } from './components/map/MapLegend';
 import { MinimalEventMap } from './components/map/MinimalEventMap';
 import { IntelligencePanel } from './components/tables/IntelligencePanel';
 import { SystemControlPanel } from './components/tables/SystemControlPanel';
@@ -307,6 +308,7 @@ function App() {
               />
               <CountryTable className="lg:hidden" />
               <MinimalEventMap themeCategory={activeThemeCategory} className="h-56 min-h-56 lg:h-auto lg:min-h-64 lg:flex-[1.15] 2xl:flex-[1.7]" />
+              <CountryKeyLine className="h-9 bg-panel lg:hidden" />
               <Timeline themeCategory={activeThemeCategory} className="shrink-0" />
               <TrendingNewsFeed
                 category={activeCategory}
