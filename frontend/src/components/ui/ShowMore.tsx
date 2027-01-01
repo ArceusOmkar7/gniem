@@ -14,7 +14,7 @@ export const ShowMore = ({
 }) => {
   const Chevron = open ? ChevronUp : ChevronDown;
   return (
-    <div className={`border-t border-line px-2 py-1.5 ${className}`}>
+    <div className={`border-t border-line px-1 py-1.5 sm:px-2 ${className}`}>
       <button
         type="button"
         onClick={onClick}

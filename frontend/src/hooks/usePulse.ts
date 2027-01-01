@@ -26,7 +26,8 @@ export function usePulse(themeCategory: string | null, scoped = false) {
  * never triggers a billed BigQuery scan.
  */
 export function usePreviousPulse(themeCategory: string | null) {
-  const { dateRange, dateWindowReady, eventRootCodes, geoFilter } = useStore();
+  const { dateRange, dateWindowReady, eventRootCodes } = useStore();
+  const geoFilter = useScopedGeo();
   const health = useQuery({ queryKey: ['health'], queryFn: apiService.getHealth, staleTime: 60_000 });
 
   const days = daysInRange(dateRange[0], dateRange[1]);

@@ -90,27 +90,27 @@ export const Timeline = ({ themeCategory, className = '' }: { themeCategory: str
 
   return (
     <section aria-label="Timeline" className={`bg-panel px-4 pt-2 pb-2 sm:px-5 ${className}`}>
-      <div className="flex h-7 items-center justify-between gap-4">
-        <p className="truncate text-xs text-ink-3 tabular-nums">
-          <span className="font-semibold text-ink">
+      <div className="flex min-h-7 items-center justify-between gap-x-4 max-sm:flex-wrap">
+        <p className="truncate text-xs leading-7 text-ink-3 tabular-nums">
+          <span className={`mr-3 font-semibold text-ink ${showsDay ? '' : 'max-sm:hidden'}`}>
             {available ? (showsDay ? formatDate(dayAt(hovered)) : formatRange(dayAt(from), dayAt(to))) : 'Timeline'}
           </span>
           {data && (
             <>
-              <span className="ml-3">
+              <span>
                 <b className="font-medium text-ink-2">{summary.total.toLocaleString()}</b> events
               </span>
-              {summary.conflict < summary.total && <span className="ml-3 inline-flex items-center gap-1.5">
-                <span className="size-2 rounded-[2px] bg-conflict-fill" />
+              {summary.conflict < summary.total && <span className="ml-3">
+                <span className="mr-1.5 inline-block size-2 rounded-[2px] bg-conflict-fill" />
                 <b className="font-medium text-ink-2">
-                  {summary.total ? formatPercent(summary.conflict / summary.total) : '–'}
+                  {summary.total ? formatPercent(summary.conflict / summary.total, 0) : '–'}
                 </b>{' '}
                 conflict
               </span>}
             </>
           )}
         </p>
-        <div role="group" aria-label="Quick ranges" className="-mr-2 flex shrink-0 max-sm:hidden">
+        <div role="group" aria-label="Quick ranges" className="-mr-2 flex shrink-0 max-sm:-mx-2 max-sm:w-full max-sm:justify-between">
           {DATE_PRESETS.map((preset) => (
             <button
               key={preset.label}
@@ -118,7 +118,7 @@ export const Timeline = ({ themeCategory, className = '' }: { themeCategory: str
               disabled={!available}
               aria-pressed={!!available && !draft && isPreset(preset.days)}
               onClick={() => applyPreset(preset.days)}
-              className="h-7 rounded-control px-2 text-xs text-ink-3 transition-colors duration-150 hover:text-ink aria-pressed:font-semibold aria-pressed:text-accent"
+              className="h-7 rounded-control px-2 text-xs pointer-coarse:h-10 pointer-coarse:px-3 text-ink-3 transition-colors duration-150 hover:text-ink aria-pressed:font-semibold aria-pressed:text-accent"
             >
               {preset.label}
             </button>
@@ -148,7 +148,7 @@ export const Timeline = ({ themeCategory, className = '' }: { themeCategory: str
                 <div key={day.date || i} className="flex h-full flex-1 items-end px-px">
                   <div
                     className={`flex w-full flex-col justify-end overflow-hidden rounded-t-[2px] transition-opacity duration-150 ${
-                      active ? '' : hovered === i ? 'opacity-70' : 'opacity-35'
+                      active ? '' : hovered === i ? 'opacity-80' : 'opacity-50'
                     }`}
                     style={{ height: `${(day.total / peak) * 100}%` }}
                   >
@@ -178,7 +178,7 @@ export const Timeline = ({ themeCategory, className = '' }: { themeCategory: str
                   aria-valuetext={formatDate(dayAt(edge === 'start' ? from : to))}
                   onKeyDown={onHandleKey(edge)}
                   className={`absolute top-1/2 h-6 w-1 -translate-y-1/2 cursor-ew-resize rounded-full bg-accent before:absolute before:-inset-x-2 before:-inset-y-3 ${
-                    edge === 'start' ? '-left-[2.5px]' : '-right-[2.5px]'
+                    edge === 'start' ? '-left-[5px]' : '-right-[5px]'
                   }`}
                 />
               ))}

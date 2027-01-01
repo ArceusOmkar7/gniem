@@ -34,6 +34,18 @@ export function eventLabel(event: { event_root_code?: string; themes?: string[] 
   return label || (event.themes?.[0] ? cleanGkgTheme(event.themes[0]) : 'Event');
 }
 
+/** CAMEO's longer phrases, cut down for a table column. */
+const SHORT_LABELS: Record<string, string> = {
+  '03': 'Intent to cooperate',
+  '05': 'Diplomacy',
+  '06': 'Material cooperation',
+  '15': 'Military posture',
+  '20': 'Mass violence',
+};
+
+export const shortEventLabel = (event: { event_root_code?: string; themes?: string[] }) =>
+  SHORT_LABELS[event.event_root_code ?? ''] ?? eventLabel(event);
+
 export const CATEGORY_ROOT_CODES: Record<string, string[] | null> = {
   ALL: null,
   CONFLICT: ['18', '19', '20'],

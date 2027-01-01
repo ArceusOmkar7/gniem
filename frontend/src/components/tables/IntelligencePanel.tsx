@@ -96,7 +96,7 @@ export const IntelligencePanel = () => {
       </div>
 
       <div ref={scrollRef} className="min-h-0 flex-1 overflow-y-auto">
-        <header className="px-5 pt-4 pb-1">
+        <header className="px-4 sm:px-5 pt-4 pb-1">
           {selectedEvent ? (
             <>
               <h2 className="font-serif text-xl leading-7 font-semibold text-balance text-ink">
@@ -136,7 +136,7 @@ export const IntelligencePanel = () => {
       </div>
 
       {selectedEvent?.source_url && (
-        <footer className="border-t border-line px-5 py-3">
+        <footer className="border-t border-line px-4 sm:px-5 py-3">
           <a
             href={selectedEvent.source_url}
             target="_blank"

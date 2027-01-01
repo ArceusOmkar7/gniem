@@ -42,7 +42,7 @@ export const CountryBubbles = ({
   /** "names" keeps only the country names, for reading a heatmap. */
   show?: 'bubbles' | 'names' | 'none';
 }) => {
-  const { isDarkTheme } = useStore();
+  const { isDarkTheme, onlyUnusual } = useStore();
 
   // Rounded: often enough to look continuous, rarely enough to stay cheap.
   const step = Math.round(Math.min(zoom, COUNTRY_MAX_ZOOM) * 8) / 8;
@@ -66,7 +66,7 @@ export const CountryBubbles = ({
           type="line"
           maxzoom={COUNTRY_MAX_ZOOM}
           layout={{ visibility: marks }}
-          paint={leaderPaint(isDarkTheme)}
+          paint={leaderPaint(isDarkTheme, onlyUnusual)}
         />
       </Source>
       <Source id="country-bubbles-source" type="geojson" data={bubbles}>
@@ -83,7 +83,7 @@ export const CountryBubbles = ({
           type="circle"
           maxzoom={COUNTRY_MAX_ZOOM}
           layout={{ visibility: marks }}
-          paint={bubblePaint(isDarkTheme)}
+          paint={bubblePaint(isDarkTheme, onlyUnusual)}
         />
       </Source>
       <Source id="country-labels-source" type="geojson" data={labels}>
@@ -92,7 +92,7 @@ export const CountryBubbles = ({
           type="symbol"
           maxzoom={COUNTRY_MAX_ZOOM}
           layout={{ ...bubbleLabelLayout, visibility: names }}
-          paint={bubbleLabelPaint(isDarkTheme)}
+          paint={bubbleLabelPaint(isDarkTheme, onlyUnusual)}
         />
       </Source>
     </>

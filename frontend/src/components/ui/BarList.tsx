@@ -20,7 +20,7 @@ export const BarList = ({
 }) => {
   const max = Math.max(1, ...items.map((item) => item.value));
   return (
-    <ol className="flex flex-1 flex-col justify-between px-5 pb-3">
+    <ol className="flex flex-1 flex-col justify-between px-4 sm:px-5 pb-3">
       {items.map((item) => (
         <li key={item.key} className="flex h-11 max-h-11 items-center gap-3">
           {item.leading}

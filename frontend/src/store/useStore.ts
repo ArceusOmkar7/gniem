@@ -17,6 +17,9 @@ interface DashboardState {
   /** Country under the pointer in the table, echoed on the map. */
   hoveredCountry: string | null;
   setHoveredCountry: (countryCode: string | null) => void;
+  /** Shows only countries with unusual activity, in the table and on the maps. */
+  onlyUnusual: boolean;
+  setOnlyUnusual: (onlyUnusual: boolean) => void;
 
   // Analysis State
   currentAnalysis: EventAnalysis | null;
@@ -74,6 +77,8 @@ export const useStore = create<DashboardState>((set) => ({
   scope: null,
   hoveredCountry: null,
   setHoveredCountry: (hoveredCountry) => set({ hoveredCountry }),
+  onlyUnusual: false,
+  setOnlyUnusual: (onlyUnusual) => set({ onlyUnusual }),
   setSelectedEvent: (event) => set({ 
     ...(event ? {} : { scope: null }),
     selectedEvent: event, 

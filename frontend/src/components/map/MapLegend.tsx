@@ -85,6 +85,6 @@ export const MapLegend = ({ zoom, isAggregated }: { zoom: number; isAggregated: 
   );
 
   return (
-    <div className="absolute bottom-5 left-5 z-10 w-56 rounded-panel border border-line bg-panel px-4 py-3.5 max-sm:w-auto max-sm:px-3 max-sm:py-2.5">{content}</div>
+    <div className="absolute bottom-4 left-4 z-10 w-56 rounded-panel border border-line bg-panel px-4 py-3.5 max-sm:w-auto max-sm:px-3 max-sm:py-2.5">{content}</div>
   );
 };

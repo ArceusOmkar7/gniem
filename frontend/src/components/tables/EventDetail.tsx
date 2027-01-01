@@ -25,6 +25,7 @@ const Fact = ({ label, children }: { label: string; children: ReactNode }) => (
 );
 
 export const EventDetail = ({ event }: { event: Event }) => {
+  const { currentAnalysis } = useStore();
   const quad = event.quad_class != null ? QUAD_CLASS_LABELS[event.quad_class] : undefined;
   const goldstein = event.goldstein_scale ?? 0;
   const actors = [
@@ -80,6 +81,8 @@ export const EventDetail = ({ event }: { event: Event }) => {
         </dl>
       </PanelSection>
 
+      {currentAnalysis && <AnalysisEntities analysis={currentAnalysis} />}
+
       <PanelSection title="Details">
         <dl>
           <Fact label="Actor 1">{actors[0] ?? <span className="text-ink-3">Not identified</span>}</Fact>
@@ -104,7 +107,7 @@ export const EventDetail = ({ event }: { event: Event }) => {
 
       {hasContext && (
         <PanelSection title="Mentioned in the coverage">
-          <div className="flex flex-col gap-4">
+          <div className="flex flex-col gap-2.5">
             <TagGroup label="Themes" items={themes.map(cleanGkgTheme)} />
             <TagGroup label="People" items={persons.map(formatName)} />
             <TagGroup label="Organizations" items={organizations.map(formatName)} />
@@ -117,8 +120,8 @@ export const EventDetail = ({ event }: { event: Event }) => {
 
 const TagGroup = ({ label, items }: { label: string; items: string[] }) =>
   items.length === 0 ? null : (
-    <div>
-      <h4 className="mb-1.5 text-xs text-ink-3">{label}</h4>
+    <div className="grid grid-cols-[6.5rem_minmax(0,1fr)] items-baseline">
+      <h4 className="text-ui text-ink-2">{label}</h4>
       <div className="flex flex-wrap gap-1.5">
         {items.map((item) => (
           <Tag key={item}>{item}</Tag>
@@ -168,6 +171,25 @@ const Analysis = ({ event }: { event: Event }) => {
   );
 };
 
+const AnalysisEntities = ({ analysis }: { analysis: EventAnalysis }) => {
+  const { countries } = useCountries();
+  // The model returns plain names; show them the way the rest of the app does.
+  const withCode = (name: string) => {
+    const match = countries.find((c) => c.name.toLowerCase() === name.toLowerCase());
+    return match ? countryLabel(match) : name;
+  };
+  return (
+    <PanelSection title="In the article">
+      <div className="flex flex-col gap-2.5">
+        <TagGroup label="Countries" items={analysis.entities.countries.map(withCode)} />
+        <TagGroup label="Organizations" items={analysis.entities.organizations} />
+        <TagGroup label="People" items={analysis.entities.persons} />
+        <TagGroup label="Themes" items={analysis.themes} />
+      </div>
+    </PanelSection>
+  );
+};
+
 const SENTIMENT_TEXT: Record<EventAnalysis['sentiment'], string> = {
   Positive: 'text-good',
   Neutral: 'text-ink',
@@ -179,12 +201,6 @@ const hideOnError = (event: React.SyntheticEvent<HTMLImageElement>) => {
 };
 
 const AnalysisResult = ({ analysis }: { analysis: EventAnalysis }) => {
-  const { countries } = useCountries();
-  // The model returns plain names; show them the way the rest of the app does.
-  const withCode = (name: string) => {
-    const match = countries.find((c) => c.name.toLowerCase() === name.toLowerCase());
-    return match ? countryLabel(match) : name;
-  };
   const images = (analysis.images ?? []).slice(0, 4);
   const embeds = (analysis.embeds ?? []).slice(0, 2);
 
@@ -197,12 +213,6 @@ const AnalysisResult = ({ analysis }: { analysis: EventAnalysis }) => {
             <span className={SENTIMENT_TEXT[analysis.sentiment]}>{analysis.sentiment}</span>
           </Fact>
         </dl>
-        <div className="mt-3 flex flex-col gap-4">
-          <TagGroup label="Countries" items={analysis.entities.countries.map(withCode)} />
-          <TagGroup label="Organizations" items={analysis.entities.organizations} />
-          <TagGroup label="People" items={analysis.entities.persons} />
-          <TagGroup label="Themes" items={analysis.themes} />
-        </div>
       </PanelSection>
 
       {(images.length > 0 || embeds.length > 0) && (

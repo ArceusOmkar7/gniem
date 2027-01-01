@@ -347,7 +347,7 @@ function App() {
             role="dialog"
             aria-modal="true"
             aria-label="System"
-            className="absolute inset-y-0 right-0 flex w-full max-w-md animate-drawer flex-col border-l border-line bg-panel shadow-pop"
+            className="absolute inset-y-0 right-0 flex w-full animate-drawer sm:w-96 xl:w-114 flex-col border-l border-line bg-panel shadow-pop"
           >
             <div className="flex h-14 shrink-0 items-center justify-between border-b border-line pr-3 pl-5">
               <h2 className="text-base font-semibold">System</h2>

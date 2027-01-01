@@ -1,12 +1,13 @@
 /** Every scored country in one sortable table: what is worst, and what just changed. */
 import { useMemo, useState } from 'react';
 import type { KeyboardEvent, ReactNode } from 'react';
-import { ArrowDown, ArrowUp } from 'lucide-react';
+import { ArrowDown, ArrowUp, X } from 'lucide-react';
 
+import { useDateWindow } from '../../hooks/useDateWindow';
 import { useDeltas, useThreats } from '../../hooks/useThreats';
 import { useUnusualActivity, type UnusualCountry } from '../../hooks/useUnusualActivity';
 import { useStore } from '../../store/useStore';
-import { formatPercent } from '../../lib/format';
+import { formatDay, formatPercent } from '../../lib/format';
 import { GLOSSARY } from '../../lib/glossary';
 import { CountryName } from '../ui/CountryName';
 import { InfoTip } from '../ui/InfoTip';
@@ -74,12 +75,12 @@ const onRowKey = (event: KeyboardEvent<HTMLButtonElement>) => {
 };
 
 export const CountryTable = ({ className = '' }: { className?: string }) => {
-  const { setSelectedEvent, setSelectedCountry, setHoveredCountry, selectedCountry } = useStore();
+  const { setSelectedEvent, setSelectedCountry, setHoveredCountry, selectedCountry, onlyUnusual, setOnlyUnusual } = useStore();
+  const { available, end, last, dayAt } = useDateWindow();
   const { threats, isError } = useThreats();
   const deltas = useDeltas();
   const { countries: unusual } = useUnusualActivity();
   const [sort, setSort] = useState<{ key: SortKey; descending: boolean }>({ key: 'score', descending: true });
-  const [onlyUnusual, setOnlyUnusual] = useState(false);
   const [expanded, setExpanded] = useState(false);
 
   const rows = useMemo<Row[] | null>(() => {
@@ -120,6 +121,7 @@ export const CountryTable = ({ className = '' }: { className?: string }) => {
     setSelectedEvent(null); // must precede setSelectedCountry
     setSelectedCountry(code);
   };
+  const isCurrent = !available || end === last;
   const unusualCount = rows?.filter((row) => row.unusual).length ?? 0;
   const number = (content: ReactNode, className = '') => (
     <span className={`text-right tabular-nums ${className}`}>{content}</span>
@@ -134,12 +136,13 @@ export const CountryTable = ({ className = '' }: { className?: string }) => {
           <button
             type="button"
             aria-pressed={onlyUnusual}
-            onClick={() => setOnlyUnusual((value) => !value)}
+            onClick={() => setOnlyUnusual(!onlyUnusual)}
             title={GLOSSARY.unusual}
-            className="control ml-auto h-7 gap-1.5 px-2.5 text-xs aria-pressed:border-accent aria-pressed:bg-accent-soft aria-pressed:text-ink"
+            className="control ml-auto h-7 gap-1.5 px-2.5 text-xs aria-pressed:border-transparent aria-pressed:bg-selected aria-pressed:text-selected-ink aria-pressed:[&_svg]:text-selected-ink"
           >
             <UnusualMark className="size-3.5" />
-            {unusualCount} unusual today
+            {unusualCount} unusual {isCurrent ? 'today' : `on ${formatDay(dayAt(last))}`}
+            {onlyUnusual && <X size={13} className="-mr-0.5" />}
           </button>
         )}
       </header>
@@ -170,6 +173,11 @@ export const CountryTable = ({ className = '' }: { className?: string }) => {
               );
             })}
           </div>
+          {!isCurrent && (
+            <p className="shrink-0 border-b border-line px-4 py-2 text-xs text-ink-3 sm:px-5">
+              7-day and × usual are as of {formatDay(dayAt(last))}. The rest covers your range.
+            </p>
+          )}
           <ul className="min-h-0 flex-1 py-1 lg:overflow-y-auto" onMouseLeave={() => setHoveredCountry(null)}>
             {sorted.map((row, index) => (
               <li key={row.code} className={!expanded && index >= PHONE_ROWS ? 'max-lg:hidden' : ''}>
@@ -192,9 +200,14 @@ export const CountryTable = ({ className = '' }: { className?: string }) => {
                     className="flex items-center justify-end gap-1 text-ink tabular-nums"
                     title={row.unusual && describe(row.unusual)}
                   >
-                    {row.unusual && <UnusualMark className="size-3" />}
-                    {row.unusual?.spike && <span className="font-semibold">{row.unusual.spike.ratio.toFixed(1)}</span>}
-                    {row.unusual && !row.unusual.spike && <span className="sr-only">Unusual pattern</span>}
+                    {row.unusual?.spike ? (
+                      <>
+                        <UnusualMark className="size-3" />
+                        <span className="font-semibold">{row.unusual.spike.ratio.toFixed(1)}</span>
+                      </>
+                    ) : (
+                      row.unusual && <span className="text-xs text-ink-2">Pattern</span>
+                    )}
                   </span>
                   {onlyUnusual && row.unusual && (
                     <span className="col-span-full truncate text-xs text-ink-3 tabular-nums">{describe(row.unusual)}</span>

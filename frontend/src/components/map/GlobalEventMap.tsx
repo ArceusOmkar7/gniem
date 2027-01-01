@@ -9,6 +9,7 @@ import { useCountryBubbles, type CountryBubble } from '../../hooks/useCountryBub
 import type { MapAggregation, Event } from '../../types';
 import {
   COUNTRY_MAX_ZOOM,
+  MAP_FONT,
   eventCirclePaint,
   heatmapPaint,
   mapPalette,
@@ -109,7 +110,8 @@ export const GlobalEventMap: React.FC<{ themeCategory?: string | null }> = ({ th
       e: bounds.getEast(),
       n: bounds.getNorth(),
     };
-    if (isValidBBox(next)) setMapBBox(next);
+    if (isValidBBox(next))
+      setMapBBox((prev) => (Object.keys(next) as (keyof BBox)[]).every((k) => prev[k] === next[k]) ? prev : next);
   }, []);
 
   const frame = useMemo<Bounds>(() => [mapBBox.w, mapBBox.s, mapBBox.e, mapBBox.n], [mapBBox]);
@@ -366,7 +368,10 @@ export const GlobalEventMap: React.FC<{ themeCategory?: string | null }> = ({ th
         onMouseLeave={() => setHovered(null)}
         cursor={hovered ? 'pointer' : undefined}
         renderWorldCopies={false}
+        localFontFamily={MAP_FONT}
         onMoveEnd={updateBBox}
+        // The camera set on load only applies a frame later, with no move event of its own.
+        onIdle={updateBBox}
         onClick={onMapClick}
         onStyleData={tuneStyle}
         interactiveLayerIds={[COUNTRY_BUBBLE_LAYER, 'agg-circle-layer', 'events-layer', 'popular-layer']}

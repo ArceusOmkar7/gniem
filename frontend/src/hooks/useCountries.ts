@@ -1,4 +1,4 @@
-import { useMemo } from 'react';
+import { useCallback, useMemo } from 'react';
 import { useQuery } from '@tanstack/react-query';
 
 import { apiService } from '../services/api';
@@ -33,8 +33,11 @@ export function useCountries() {
     () => new Map(countries.map((item) => [countryCode(item), countryLabel(item)])),
     [countries]
   );
-  const nameOf = (code: string | null | undefined) =>
-    code ? names.get(code.toUpperCase()) ?? code : 'Unknown location';
+  // Stable, because map data and camera moves are derived from it.
+  const nameOf = useCallback(
+    (code: string | null | undefined) => (code ? names.get(code.toUpperCase()) ?? code : 'Unknown location'),
+    [names]
+  );
 
   return { countries, nameOf };
 }

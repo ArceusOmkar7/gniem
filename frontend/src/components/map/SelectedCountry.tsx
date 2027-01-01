@@ -32,7 +32,7 @@ export const SelectedCountry = () => {
         source-layer="country_boundaries"
         beforeId="road-label-simple"
         filter={['==', ['get', 'name_en'], name]}
-        paint={{ 'line-color': ink, 'line-width': 1.75 }}
+        paint={{ 'line-color': ink, 'line-width': 1.25 }}
       />
     </Source>
   );

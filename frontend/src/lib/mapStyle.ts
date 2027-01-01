@@ -28,7 +28,7 @@ const DARK: MapPalette = {
   land: '#463c32',
   water: '#1b302d',
   space: '#1a1613',
-  ramp: ['#9a66c4', '#c37fce', '#e79fc6', '#f7c6c8', '#fff1e6'],
+  ramp: ['#a877d6', '#c98bdc', '#eaa6d0', '#f9cdd0', '#fff4ea'],
   volume: '#6fcdb7',
   quiet: '#b9a78f',
   conflict: '#f0705f',
@@ -63,6 +63,9 @@ const RAMP_STOPS = [0.06, 0.25, 0.5, 0.75, 1];
 
 export const rampGradient = (isDark: boolean) => `linear-gradient(to right, ${mapPalette(isDark).ramp.join(', ')})`;
 
+/** Map text is drawn from the page's own font, so labels match the interface. */
+export const MAP_FONT = '"Inter Variable", sans-serif';
+
 const withAlpha = (hex: string, alpha: number) => {
   const n = parseInt(hex.slice(1), 16);
   return `rgba(${n >> 16}, ${(n >> 8) & 255}, ${n & 255}, ${alpha})`;
@@ -78,7 +81,7 @@ const WEIGHT: ExpressionSpecification = [
 
 export function heatmapPaint(isDark: boolean): NonNullable<HeatmapLayerSpecification['paint']> {
   const { ramp } = mapPalette(isDark);
-  const alphas = [0.6, 0.75, 0.85, 0.92, 0.95];
+  const alphas = [0.7, 0.8, 0.85, 0.92, 0.95];
   return {
     'heatmap-weight': WEIGHT,
     'heatmap-intensity': ['interpolate', ['linear'], ['zoom'], 0, 0.25, 1, 0.36, 2, 0.55, 4, 0.9, 9, 1.4],
@@ -165,7 +168,7 @@ export const worldView = (width: number) => ({
 export const COUNTRY_MAX_ZOOM = 4.2;
 
 /** Bubbles shrink on a small world map and grow as countries spread apart. */
-const ZOOM_SCALE: [zoom: number, scale: number][] = [[0, 0.4], [0.9, 0.62], [1.6, 0.85], [4, 1.35]];
+const ZOOM_SCALE: [zoom: number, scale: number][] = [[0, 0.36], [0.9, 0.48], [1.6, 0.68], [3, 1.05], [4, 1.3]];
 
 const scaleAt = (zoom: number) => {
   const next = ZOOM_SCALE.findIndex(([stop]) => stop >= zoom);
@@ -199,12 +202,18 @@ export const UNUSUAL_RING = 4;
 export const countryRadius = (total: number, zoom: number) =>
   (LOW_RADIUS + ((Math.min(Math.sqrt(total), 60) - 1) / 59) * (HIGH_RADIUS - LOW_RADIUS)) * scaleAt(zoom);
 
-export function bubblePaint(isDark: boolean): NonNullable<CircleLayerSpecification['paint']> {
+/** Steps back everything that isn't unusual while that filter is on. */
+const emphasis = (onlyUnusual: boolean): ExpressionSpecification | number =>
+  onlyUnusual ? ['case', ['to-boolean', ['get', 'unusual']], 1, 0.22] : 1;
+
+export function bubblePaint(isDark: boolean, onlyUnusual = false): NonNullable<CircleLayerSpecification['paint']> {
   const { quiet, elevated, conflict, water, ink } = mapPalette(isDark);
   const score: ExpressionSpecification = ['coalesce', ['get', 'score'], 0];
   const color: ExpressionSpecification = ['case', ['>', score, 70], conflict, ['>', score, 50], elevated, quiet];
   return {
     'circle-color': color,
+    'circle-opacity': emphasis(onlyUnusual),
+    'circle-stroke-opacity': emphasis(onlyUnusual),
     'circle-radius': countrySize(LOW_RADIUS, HIGH_RADIUS),
     // Critical also gets an outline, so it never depends on telling red from orange.
     'circle-stroke-width': ['case', ['>', score, 70], 2, 1],
@@ -225,21 +234,22 @@ export function unusualRingPaint(isDark: boolean): NonNullable<CircleLayerSpecif
 export const bubbleLabelLayout: NonNullable<SymbolLayerSpecification['layout']> = {
   'text-field': ['get', 'name'],
   'text-font': ['DIN Pro Medium', 'Arial Unicode MS Regular'],
-  'text-size': 12,
+  'text-size': 11.5,
   'text-anchor': ['get', 'anchor'],
   'text-max-width': 20,
   'text-allow-overlap': true,
   'text-ignore-placement': true,
 };
 
-export const leaderPaint = (isDark: boolean): NonNullable<LineLayerSpecification['paint']> => ({
+export const leaderPaint = (isDark: boolean, onlyUnusual = false): NonNullable<LineLayerSpecification['paint']> => ({
   'line-color': mapPalette(isDark).label,
-  'line-width': 1,
+  'line-width': 0.75,
+  'line-opacity': emphasis(onlyUnusual),
 });
 
-export function bubbleLabelPaint(isDark: boolean): NonNullable<SymbolLayerSpecification['paint']> {
+export function bubbleLabelPaint(isDark: boolean, onlyUnusual = false): NonNullable<SymbolLayerSpecification['paint']> {
   const { ink, land } = mapPalette(isDark);
-  return { 'text-color': ink, 'text-halo-color': land, 'text-halo-width': 1.75 };
+  return { 'text-color': ink, 'text-halo-color': land, 'text-halo-width': 1.25, 'text-opacity': emphasis(onlyUnusual) };
 }
 
 /** Swaps Mapbox's country names out at the zooms where our own labels show. */
@@ -250,7 +260,7 @@ export function showBaseCountryLabels(map: MapboxMap, everyZoom: boolean) {
 /** A heatmap needs a darker (or plainer) ground than the bubbles do. */
 export function setHeatmapGround(map: MapboxMap, isDark: boolean, active: boolean) {
   if (map.getLayer('land')?.type !== 'background') return;
-  map.setPaintProperty('land', 'background-color', active && isDark ? '#2e2721' : mapPalette(isDark).land);
+  map.setPaintProperty('land', 'background-color', active && isDark ? '#3d332b' : mapPalette(isDark).land);
 }
 
 /**

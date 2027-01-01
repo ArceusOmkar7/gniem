@@ -37,7 +37,7 @@ export const SentimentPanel = ({
       ) : !hasData ? (
         <PanelMessage title="No events match these filters" detail="Widen the date range or clear a filter." />
       ) : (
-        <div className="flex flex-1 flex-col px-5 pt-2 pb-5">
+        <div className="flex flex-1 flex-col px-4 sm:px-5 pt-2 pb-5">
           <div className="flex h-2.5 gap-0.5 overflow-hidden rounded-full" aria-hidden="true">
             {shown.map((part) => (
               <div key={part.key} className={part.bar} style={{ width: `${sentiment[part.key]}%` }} />

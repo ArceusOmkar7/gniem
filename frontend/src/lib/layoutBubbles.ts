@@ -10,7 +10,8 @@ import { UNUSUAL_RING, countryRadius } from './mapStyle';
 
 type Pixel = { x: number; y: number };
 type Box = { left: number; right: number; top: number; bottom: number };
-type Label = { name: string; anchor: 'left' | 'right' | 'center' };
+type Label = { name: string; anchor: 'left' | 'right' | 'center'; unusual: boolean };
+type Leader = { unusual: boolean };
 
 const TILE = 512;
 const GAP = 4;
@@ -18,11 +19,18 @@ const ITERATIONS = 90;
 /** Pull towards the true position on every step, so bubbles only move as far as they must. */
 const HOME_PULL = 0.04;
 
+const RETRIES = 12;
+/** A missing name is as bad as this many pixels of leader line. */
+const MISSED_COST = 45;
+
 const LINE_HEIGHT = 14;
-const CHAR_WIDTH = 6.7;
+const CHAR_WIDTH = 6.4;
 const LABEL_GAP = 6;
 /** How far from its bubble a label may sit. Past the first distance it gets a leader line. */
-const DISTANCES = [0, 14, 28, 44];
+const DISTANCES = [0, 12, 22, 34, 48, 64, 80];
+/** Over a heatmap: below, above, right, left of a country's centre. */
+const NAME_OFFSETS: [number, number][] = [[0, 20], [0, -20], [1, 0], [-1, 0], [0, 32], [0, -32]];
+const NAME_OFFSETS_WIDE: [number, number][] = [[0, 30], [0, -34], [1, 0], [-1, 0]];
 const DIRECTIONS = [0, 180, 90, 270, 45, 135, 315, 225, 20, 160, 200, 340, 65, 115, 245, 295].map((degrees) => (degrees * Math.PI) / 180);
 
 /** Lon/lat to screen pixels and back. Both map shapes lay out on what is actually seen. */
@@ -74,10 +82,10 @@ export function globeProjection(zoom: number, [lon0, lat0]: [number, number]): P
   };
 }
 
-const line = (from: Pixel, to: Pixel, map: Projection): Feature<LineString> => ({
+const line = (from: Pixel, to: Pixel, map: Projection, unusual: boolean): Feature<LineString, Leader> => ({
   type: 'Feature',
   geometry: { type: 'LineString', coordinates: [map.from(from), map.from(to)] },
-  properties: {},
+  properties: { unusual },
 });
 
 const boxesOverlap = (a: Box, b: Box) => a.left < b.right && a.right > b.left && a.top < b.bottom && a.bottom > b.top;
@@ -180,76 +188,99 @@ export function layoutBubbles(
     }
   }
 
-  const leaders: Feature<LineString>[] = [];
-  // Mapbox's attribution button occupies the bottom-right corner.
-  const placed: Box[] = bottomRight
-    ? [{ left: bottomRight.x - 36, right: bottomRight.x, top: bottomRight.y - 36, bottom: bottomRight.y }]
-    : [];
-  if (topLeft && reserved)
-    placed.push({ left: topLeft.x, right: topLeft.x + reserved.width, top: topLeft.y, bottom: topLeft.y + reserved.height });
-  const drawn: [Pixel, Pixel][] = [];
-  const labels: Feature<Point, Label>[] = [];
+  type Node = (typeof nodes)[number];
+  const place = (order: Node[]) => {
+    const leaders: Feature<LineString, Leader>[] = [];
+    // Mapbox's attribution button occupies the bottom-right corner.
+    const placed: Box[] = bottomRight
+      ? [{ left: bottomRight.x - 36, right: bottomRight.x, top: bottomRight.y - 36, bottom: bottomRight.y }]
+      : [];
+    if (topLeft && reserved)
+      placed.push({ left: topLeft.x, right: topLeft.x + reserved.width, top: topLeft.y, bottom: topLeft.y + reserved.height });
+    const drawn: [Pixel, Pixel][] = [];
+    const labels: Feature<Point, Label>[] = [];
+    const missed: Node[] = [];
 
-  const rank = namesOnly ? (props: CountryBubble) => props.total : priority;
-  for (const node of [...nodes].sort((a, b) => rank(b.props) - rank(a.props))) {
-    const width = node.props.name.length * CHAR_WIDTH;
+    for (const node of order) {
+      const width = node.props.name.length * CHAR_WIDTH;
 
-    if (namesOnly) {
-      const box = {
-        left: node.x - width / 2 - 8,
-        right: node.x + width / 2 + 8,
-        top: node.y,
-        bottom: node.y + LINE_HEIGHT * 2.2,
-      };
-      if (placed.some((other) => boxesOverlap(box, other))) continue;
-      placed.push(box);
-      labels.push({
-        type: 'Feature',
-        geometry: { type: 'Point', coordinates: map.from({ x: node.x, y: node.y + LINE_HEIGHT * 1.2 }) },
-        properties: { name: node.props.name, anchor: 'center' },
-      });
-      continue;
-    }
+      // A marker outside the frame needs no name, and its line would lead nowhere.
+      if (leavesFrame({ left: node.x, right: node.x, top: node.y, bottom: node.y })) continue;
 
-    placement: for (const distance of DISTANCES) {
-      for (const angle of DIRECTIONS) {
-        const cos = Math.cos(angle);
-        const reach = node.r + LABEL_GAP + distance;
-        const at = {
-          x: node.x + cos * reach,
-          y: node.y + Math.sin(angle) * (reach + (Math.abs(cos) < 0.1 ? LINE_HEIGHT / 2 - 2 : 0)),
-        };
-        const anchor = cos > 0.1 ? 'left' : cos < -0.1 ? 'right' : 'center';
-        const left = anchor === 'left' ? at.x : anchor === 'right' ? at.x - width : at.x - width / 2;
-        const box = { left, right: left + width, top: at.y - LINE_HEIGHT / 2, bottom: at.y + LINE_HEIGHT / 2 };
-        if (leavesFrame(box)) continue;
-        if (placed.some((other) => boxesOverlap(box, other)) || nodes.some((other) => other !== node && boxHitsCircle(box, other, distance ? CLEARANCE_WITH_LEADER : CLEARANCE)))
-          continue;
-        if (drawn.some(([from, to]) => segmentHitsBox(from, to, box))) continue;
-
-        const edge = { x: node.x + cos * node.r, y: node.y + Math.sin(angle) * node.r };
-        const end = { x: node.x + cos * (reach - 2), y: node.y + Math.sin(angle) * (reach - 2) };
-        if (distance > 0) {
-          // A line may not touch anything that belongs to another country.
-          if (nodes.some((other) => other !== node && distanceToSegment(other, edge, end) < other.r + 2)) continue;
-          if (placed.some((other) => segmentHitsBox(edge, end, other))) continue;
-          if (drawn.some(([from, to]) => segmentsCross(edge, end, from, to))) continue;
+      if (namesOnly) {
+        // Names stand clear of the glow, on the side away from the nearest neighbour where possible.
+        for (const [dx, dy] of node.props.total > 1500 ? NAME_OFFSETS_WIDE : NAME_OFFSETS) {
+          const at = { x: node.x + dx * (width / 2 + 14), y: node.y + dy };
+          const box = { left: at.x - width / 2 - 4, right: at.x + width / 2 + 4, top: at.y - 9, bottom: at.y + 9 };
+          if (leavesFrame(box) || placed.some((other) => boxesOverlap(box, other))) continue;
+          if (nodes.some((other) => other !== node && other.props.total > 250 && boxHitsCircle(box, { ...other, r: 5 }, 0))) continue;
+          placed.push(box);
+          labels.push({
+            type: 'Feature',
+            geometry: { type: 'Point', coordinates: map.from(at) },
+            properties: { name: node.props.name, anchor: 'center', unusual: node.props.unusual },
+          });
+          break;
         }
-
-        placed.push(box);
-        labels.push({
-          type: 'Feature',
-          geometry: { type: 'Point', coordinates: map.from(at) },
-          properties: { name: node.props.name, anchor },
-        });
-        if (distance > 0) {
-          drawn.push([edge, end]);
-          leaders.push(line(edge, end, map));
-        }
-        break placement;
+        continue;
       }
+
+      const before = labels.length;
+      placement: for (const distance of DISTANCES) {
+        for (const angle of DIRECTIONS) {
+          const cos = Math.cos(angle);
+          const reach = node.r + LABEL_GAP + distance;
+          const at = {
+            x: node.x + cos * reach,
+            y: node.y + Math.sin(angle) * (reach + (Math.abs(cos) < 0.1 ? LINE_HEIGHT / 2 - 2 : 0)),
+          };
+          const anchor = cos > 0.1 ? 'left' : cos < -0.1 ? 'right' : 'center';
+          const left = anchor === 'left' ? at.x : anchor === 'right' ? at.x - width : at.x - width / 2;
+          const box = { left, right: left + width, top: at.y - LINE_HEIGHT / 2, bottom: at.y + LINE_HEIGHT / 2 };
+          if (leavesFrame(box)) continue;
+          if (placed.some((other) => boxesOverlap(box, other)) || nodes.some((other) => other !== node && boxHitsCircle(box, other, distance ? CLEARANCE_WITH_LEADER : CLEARANCE)))
+            continue;
+          if (drawn.some(([from, to]) => segmentHitsBox(from, to, box))) continue;
+
+          const edge = { x: node.x + cos * node.r, y: node.y + Math.sin(angle) * node.r };
+          const end = { x: node.x + cos * (reach - 2), y: node.y + Math.sin(angle) * (reach - 2) };
+          if (distance > 0) {
+            // A line may not touch anything that belongs to another country.
+            if (nodes.some((other) => other !== node && distanceToSegment(other, edge, end) < other.r + 2)) continue;
+            if (placed.some((other) => segmentHitsBox(edge, end, other))) continue;
+            if (drawn.some(([from, to]) => segmentsCross(edge, end, from, to))) continue;
+          }
+
+          placed.push(box);
+          labels.push({
+            type: 'Feature',
+            geometry: { type: 'Point', coordinates: map.from(at) },
+            properties: { name: node.props.name, anchor, unusual: node.props.unusual },
+          });
+          if (distance > 0) {
+            drawn.push([edge, end]);
+            leaders.push(line(edge, end, map, node.props.unusual));
+          }
+          break placement;
+        }
+      }
+      if (labels.length === before) missed.push(node);
     }
+    const length = drawn.reduce((sum, [from, to]) => sum + Math.hypot(to.x - from.x, to.y - from.y), 0);
+    return { labels, leaders, missed, cost: missed.length * MISSED_COST + length };
+  };
+
+  // A name that found no room goes first on the next try; the tidiest map wins.
+  const rank = namesOnly ? (props: CountryBubble) => props.total : priority;
+  let order = [...nodes].sort((a, b) => rank(b.props) - rank(a.props));
+  let best = place(order);
+  for (let attempt = 0; attempt < RETRIES && best.missed.length > 0 && !namesOnly; attempt++) {
+    const { missed } = attempt ? place(order) : best;
+    order = [...missed, ...order.filter((node) => !missed.includes(node))];
+    const next = place(order);
+    if (next.cost < best.cost) best = next;
   }
+  const { labels, leaders } = best;
 
   const collection = <F extends Feature>(features: F[]) => ({ type: 'FeatureCollection' as const, features });
   return {

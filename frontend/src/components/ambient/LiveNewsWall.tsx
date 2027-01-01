@@ -55,7 +55,7 @@ export const LiveNewsWall = ({ className }: { className?: string }) => {
       ) : liveQuery.isError || !current ? (
         <PanelMessage title="Live channels didn’t load" detail="Reload the page to try again." />
       ) : (
-        <div className="flex flex-1 flex-col gap-3 px-5 pt-1 pb-4">
+        <div className="flex flex-1 flex-col gap-3 px-4 sm:px-5 pt-1 pb-4">
           <div className="relative aspect-video overflow-hidden rounded-control bg-well">
             {!current.embed_url ? (
               <PanelMessage

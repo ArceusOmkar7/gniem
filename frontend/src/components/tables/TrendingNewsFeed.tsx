@@ -8,7 +8,7 @@ import { useCountries } from '../../hooks/useCountries';
 import { useDailyTrend } from '../../hooks/useDailyTrend';
 import { useScopedGeo } from '../../hooks/useScopedGeo';
 import { formatDay, formatSigned, headlineFromUrl, hostname } from '../../lib/format';
-import { eventLabel } from '../../lib/gdelt-lookups';
+import { eventLabel, shortEventLabel } from '../../lib/gdelt-lookups';
 import type { Event } from '../../types';
 import { CountryName } from '../ui/CountryName';
 import { PanelMessage, SkeletonRows } from '../ui/Panel';
@@ -29,22 +29,28 @@ type TrendingNewsFeedProps = {
   className?: string;
 };
 
-type SortKey = 'sql_date' | 'num_mentions' | 'goldstein_scale' | 'avg_tone';
+type SortKey = 'sql_date' | 'num_mentions' | 'goldstein_scale';
 type Sort = { key: SortKey; descending: boolean };
 
 /** Shared by the header and the rows, so columns always line up. */
 const GRID =
-  'grid grid-cols-[minmax(0,1fr)_auto] items-center gap-x-3.5 px-4 sm:px-5 @xl:grid-cols-[minmax(0,1fr)_8rem_2.875rem_3.625rem_1.5rem] @4xl:grid-cols-[minmax(0,1fr)_7.75rem_7.5rem_2.875rem_3.625rem_3.75rem_2.25rem_1.5rem]';
+  'grid grid-cols-[minmax(0,1fr)_auto] items-center gap-x-3.5 px-4 sm:px-5 @xl:grid-cols-[minmax(0,1fr)_9.25rem_2.875rem_3.5rem_1.5rem] @4xl:grid-cols-[minmax(0,1fr)_9.25rem_7.25rem_2.875rem_3.5rem_3.625rem_1.5rem]';
 
 const sortValue = (event: Event, key: SortKey) =>
   key === 'sql_date' ? Number(String(event.sql_date).replace(/\D/g, '')) : Number(event[key] ?? 0);
 
-/** Same three colours as the event mix: conflict, neutral, cooperative. */
-const EventDot = ({ event }: { event: Event }) => {
-  const score = event.goldstein_scale ?? 0;
-  const color = score < -2 ? 'bg-conflict' : score > 2 ? 'bg-coop' : 'bg-neutral';
-  return <span className={`size-2 shrink-0 rounded-full ${color}`} />;
+/** Conflict, neutral or cooperative. Shape says it as well as colour. */
+const KINDS = {
+  conflict: { label: 'Conflict', mark: 'rotate-45 rounded-[1.5px] bg-conflict' },
+  neutral: { label: 'Neutral', mark: 'rounded-full border-[1.5px] border-neutral' },
+  cooperative: { label: 'Cooperative', mark: 'rounded-full bg-coop' },
 };
+const kindOf = ({ goldstein_scale: score }: Event) =>
+  (score ?? 0) < -2 ? KINDS.conflict : (score ?? 0) > 2 ? KINDS.cooperative : KINDS.neutral;
+
+const KindMark = ({ kind }: { kind: (typeof KINDS)[keyof typeof KINDS] }) => (
+  <span role="img" aria-label={kind.label} title={kind.label} className={`size-2 shrink-0 ${kind.mark}`} />
+);
 
 export const TrendingNewsFeed = ({ category, title, themeCategory, className = '' }: TrendingNewsFeedProps) => {
   const { dateRange, dateWindowReady, eventRootCodes, scope, selectedEventId, setSelectedEvent } = useStore();
@@ -120,13 +126,22 @@ export const TrendingNewsFeed = ({ category, title, themeCategory, className = '
               {Math.min(events.length, total).toLocaleString()} of {total.toLocaleString()}
             </span>
           )}
+          {!scope && category === 'ALL' && (
+            <span className="ml-auto hidden shrink-0 items-center gap-3 self-center @4xl:flex" aria-hidden="true">
+              {Object.values(KINDS).map((kind) => (
+                <span key={kind.label} className="flex items-center gap-1.5">
+                  <KindMark kind={kind} />
+                  {kind.label === 'Cooperative' ? 'Co-op' : kind.label}
+                </span>
+              ))}
+            </span>
+          )}
         </span>
         <span className={medium}>{scope ? 'Type' : 'Country'}</span>
         <span className={wide}>Source</span>
         {heading('sql_date', 'Date', 'hidden justify-end @xl:flex')}
         {heading('num_mentions', 'Mentions', 'hidden justify-end @xl:flex')}
         {heading('goldstein_scale', 'Goldstein', 'hidden justify-end @4xl:flex')}
-        {heading('avg_tone', 'Tone', 'hidden justify-end @4xl:flex')}
       </div>
 
       {isLoading || !dateWindowReady ? (
@@ -151,7 +166,7 @@ export const TrendingNewsFeed = ({ category, title, themeCategory, className = '
                 >
                   <div className="flex min-w-0 gap-2.5 @xl:items-center">
                     <span className="flex h-5 items-center">
-                      <EventDot event={event} />
+                      <KindMark kind={kindOf(event)} />
                     </span>
                     <div className="min-w-0">
                       {/* The button stretches over the row; the source link sits above it. */}
@@ -164,22 +179,19 @@ export const TrendingNewsFeed = ({ category, title, themeCategory, className = '
                         {headline}
                       </button>
                       <span className="mt-0.5 block truncate text-xs text-ink-3 @xl:hidden">
-                        {scope ? eventLabel(event) : nameOf(event.action_geo_country_code)}, {hostname(event.source_url)},{' '}
+                        {scope ? shortEventLabel(event) : nameOf(event.action_geo_country_code)}, {hostname(event.source_url)},{' '}
                         {formatDay(event.sql_date)}
                       </span>
                     </div>
                   </div>
                   <span className={`${medium} min-w-0 truncate text-ink-2`}>
-                    {scope ? eventLabel(event) : <CountryName display={nameOf(event.action_geo_country_code)} />}
+                    {scope ? shortEventLabel(event) : <CountryName display={nameOf(event.action_geo_country_code)} />}
                   </span>
                   <span className={`${wide} truncate text-ink-2`}>{hostname(event.source_url)}</span>
                   <span className={`${medium} text-right whitespace-nowrap text-ink-2 tabular-nums`}>{formatDay(event.sql_date)}</span>
                   <span className={`${medium} text-right text-ink tabular-nums`}>{event.num_mentions.toLocaleString()}</span>
                   <span className={`${wide} text-right text-ink-2 tabular-nums`}>
                     {event.goldstein_scale != null ? formatSigned(event.goldstein_scale) : '–'}
-                  </span>
-                  <span className={`${wide} text-right text-ink-2 tabular-nums`}>
-                    {event.avg_tone != null ? formatSigned(event.avg_tone) : '–'}
                   </span>
                   <span className="flex justify-end">
                     {event.source_url && (

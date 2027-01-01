@@ -14,7 +14,7 @@ type PanelProps = {
 
 export const Panel = ({ title, note, info, actions, hideNoteOnPhone, className = '', children }: PanelProps) => (
   <section className={`panel flex min-w-0 flex-col ${className}`}>
-    <header className="flex min-h-14 shrink-0 items-center justify-between gap-x-4 gap-y-2 px-5 py-2.5 @max-sm:flex-wrap">
+    <header className="flex min-h-14 shrink-0 items-center justify-between gap-x-4 gap-y-2 px-4 sm:px-5 py-2.5 @max-sm:flex-wrap">
       <div className="flex min-w-0 items-baseline gap-2">
         <span className="flex shrink-0 items-center gap-0.5">
           <h2 className="text-base font-semibold tracking-[-0.005em] text-ink">{title}</h2>
@@ -46,7 +46,7 @@ export const PanelMessage = ({
 );
 
 export const SkeletonRows = ({ rows, className = 'h-9' }: { rows: number; className?: string }) => (
-  <div className="flex flex-col gap-3 px-5 pt-1 pb-5" aria-busy="true" aria-label="Loading">
+  <div className="flex flex-col gap-3 px-4 sm:px-5 pt-1 pb-5" aria-busy="true" aria-label="Loading">
     {Array.from({ length: rows }, (_, i) => (
       <div key={i} className={`skeleton ${className}`} />
     ))}

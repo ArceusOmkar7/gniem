@@ -5,7 +5,7 @@ export const ScoreCell = ({ score }: { score: number | undefined }) => {
   if (score == null) return <span className="text-center text-ink-3">–</span>;
   const { label } = threatSeverity(score);
   const style =
-    score > 70 ? 'bg-conflict text-panel' : score > 50 ? 'bg-elevated/22 text-elevated' : score > 30 ? 'text-ink' : 'text-ink-3';
+    score > 70 ? 'bg-conflict text-panel' : score > 50 ? 'bg-elevated/22 text-elevated-deep' : score > 30 ? 'text-ink' : 'text-ink-3';
   return (
     <span title={`${label} threat`} className={`rounded-[5px] text-center leading-5.5 font-semibold tabular-nums ${style}`}>
       {score}
