@@ -19,15 +19,17 @@ const ITERATIONS = 90;
 /** Pull towards the true position on every step, so bubbles only move as far as they must. */
 const HOME_PULL = 0.04;
 
-const RETRIES = 24;
+const RETRIES = 120;
 /** A missing name is as bad as this many pixels of leader line. */
-const MISSED_COST = 70;
+const MISSED_COST = 60;
+/** So is a name closer to a neighbour's marker than to its own. */
+const CONFUSING_COST = 90;
 
 const LINE_HEIGHT = 14;
-const CHAR_WIDTH = 6.4;
+const CHAR_WIDTH = 6.1;
 const LABEL_GAP = 6;
 /** How far from its bubble a label may sit. Past the first distance it gets a leader line. */
-const DISTANCES = [0, 12, 22, 34, 46];
+const DISTANCES = [0, 10, 18, 26, 34];
 const DIRECTIONS = [0, 180, 90, 270, 45, 135, 315, 225, 20, 160, 200, 340, 65, 115, 245, 295].map((degrees) => (degrees * Math.PI) / 180);
 
 const LEFT_FIRST = DIRECTIONS.map((angle) => Math.PI - angle);
@@ -127,26 +129,36 @@ export type Bounds = [number, number, number, number];
 
 const standsOut = ({ score, unusual }: CountryBubble) => (score ?? 0) > 50 || unusual;
 
-/**
- * The middle of countries so large that their events sit far from it (most
- * Canadian events hug the US border). Keyed by GDELT's FIPS codes.
- */
-const MIDDLES: Record<string, [number, number]> = {
-  CA: [-106, 60],
-  US: [-99, 40],
-  RS: [92, 63],
-  CH: [103, 37],
-  BR: [-53, -10],
-  AS: [134, -25],
-  KZ: [67, 48],
+/** Canadian events hug the US border; over a heatmap its name belongs further north. */
+const CANADA = { code: 'CA', middle: [-100, 58] };
+
+type Options = {
+  bounds?: Bounds;
+  reserved?: Reserved[];
+  /** Names only, each beside its country's centre, for use over the heatmap. */
+  namesOnly?: boolean;
+  /** Leaves out low-threat countries that can't be named at this size. */
+  declutter?: boolean;
+};
+type Layout = {
+  bubbles: FeatureCollection<Point, CountryBubble>;
+  labels: FeatureCollection<Point, Label>;
+  leaders: FeatureCollection<LineString, Leader>;
+};
+
+/** Repeatable, so the same data always gives the same map. */
+const seeded = () => {
+  let state = 7;
+  return () => (state = (state * 16807) % 2147483647) / 2147483647;
 };
 
 /** An overlay corner, in pixels, that bubbles and names keep out of. */
 export type Reserved = { corner: 'top-left' | 'bottom-left'; width: number; height: number };
 
 /** A label must be clearly closer to its own bubble than to any other. */
-const CLEARANCE = 10;
-const CLEARANCE_WITH_LEADER = 10;
+const CLEARANCE = 5;
+/** With a leader line, this much room from other markers is enough to avoid doubt. */
+const CLEAR_OF_OTHERS = 13;
 
 /**
  * @param zoom sizes the bubbles; `map` decides where they go.
@@ -159,8 +171,9 @@ export function layoutBubbles(
     bounds,
     reserved = [],
     namesOnly = false,
-  }: { bounds?: Bounds; reserved?: Reserved[]; namesOnly?: boolean } = {}
-) {
+    declutter = false,
+  }: Options = {}
+): Layout {
   // Labels stay inside the frame when the caller knows what it is.
   const topLeft = bounds && map.to([bounds[0], bounds[3]]);
   const bottomRight = bounds && map.to([bounds[2], bounds[1]]);
@@ -183,9 +196,8 @@ export function layoutBubbles(
 
   const nodes = data.features
     .map((feature) => {
-      // Over a heatmap a name marks the country, not where its events happen to cluster.
-      const middle = namesOnly && MIDDLES[feature.properties.code];
-      return middle ? { ...feature, geometry: { ...feature.geometry, coordinates: middle } } : feature;
+      if (!namesOnly || feature.properties.code !== CANADA.code) return feature;
+      return { ...feature, geometry: { ...feature.geometry, coordinates: CANADA.middle } };
     })
     .filter(({ geometry }) => map.shows(geometry.coordinates) && !covered(map.to(geometry.coordinates)))
     .map((feature) => {
@@ -232,6 +244,7 @@ export function layoutBubbles(
     const drawn: [Pixel, Pixel][] = [];
     const labels: Feature<Point, Label>[] = [];
     const missed: Node[] = [];
+    let confusion = 0;
 
     for (const node of order) {
       const width = node.props.name.length * CHAR_WIDTH;
@@ -240,7 +253,7 @@ export function layoutBubbles(
       if (leavesFrame({ left: node.x, right: node.x, top: node.y, bottom: node.y })) continue;
 
       const before = labels.length;
-      placement: for (const distance of DISTANCES) {
+      placement: for (const tolerant of standsOut(node.props) ? [false, true] : [false]) for (const distance of DISTANCES) {
         for (const angle of directions) {
           const cos = Math.cos(angle);
           const reach = node.r + LABEL_GAP + distance;
@@ -252,8 +265,11 @@ export function layoutBubbles(
           const left = anchor === 'left' ? at.x : anchor === 'right' ? at.x - width : at.x - width / 2;
           const box = { left, right: left + width, top: at.y - LINE_HEIGHT / 2, bottom: at.y + LINE_HEIGHT / 2 };
           if (leavesFrame(box)) continue;
-          if (placed.some((other) => boxesOverlap(box, other)) || nodes.some((other) => other !== node && boxHitsCircle(box, other, distance ? CLEARANCE_WITH_LEADER : CLEARANCE)))
+          if (placed.some((other) => boxesOverlap(box, other)) || nodes.some((other) => other !== node && boxHitsCircle(box, other, CLEARANCE)))
             continue;
+          // A name must not look as if it belongs to some other marker.
+          const confusing = nodes.some((other) => other !== node && boxHitsCircle(box, other, Math.min(LABEL_GAP + distance + 1, CLEAR_OF_OTHERS)));
+          if (confusing && !tolerant) continue;
           if (drawn.some(([from, to]) => segmentHitsBox(from, to, box))) continue;
 
           const edge = { x: node.x + cos * node.r, y: node.y + Math.sin(angle) * node.r };
@@ -265,6 +281,7 @@ export function layoutBubbles(
             if (drawn.some(([from, to]) => segmentsCross(edge, end, from, to))) continue;
           }
 
+          if (confusing) confusion += standsOut(node.props) ? 2 : 1;
           placed.push(box);
           labels.push({
             type: 'Feature',
@@ -281,23 +298,37 @@ export function layoutBubbles(
       if (labels.length === before) missed.push(node);
     }
     const length = drawn.reduce((sum, [from, to]) => sum + Math.hypot(to.x - from.x, to.y - from.y), 0);
-    return { labels, leaders, missed, cost: missed.reduce((sum, { props }) => sum + (standsOut(props) ? 4 : 1) * MISSED_COST, length) };
+    const gaps = missed.reduce((sum, { props }) => sum + (standsOut(props) ? 8 : Math.min(2, 0.5 + props.total / 400)) * MISSED_COST, 0);
+    return { labels, leaders, missed, cost: gaps + confusion * CONFUSING_COST + length };
   };
 
   // A name that found no room goes first on the next try; the tidiest map wins.
   let order = [...nodes].sort((a, b) => priority(b.props) - priority(a.props));
   let best = place(order, DIRECTIONS);
   let missed = best.missed;
-  for (let attempt = 0; attempt < RETRIES && missed.length > 0; attempt++) {
+  const random = seeded();
+  for (let attempt = 0; attempt < RETRIES && best.cost > 0; attempt++) {
     const failed = missed;
+    // Names that failed go first. The rest swap places now and then, to get out of dead ends.
     order = [...failed, ...order.filter((node) => !failed.includes(node))];
-    const next = place(order, attempt % 2 ? DIRECTIONS : LEFT_FIRST);
+    for (let swap = 0; swap < attempt % 4; swap++) {
+      const a = Math.floor(random() * order.length);
+      const b = Math.floor(random() * order.length);
+      [order[a], order[b]] = [order[b], order[a]];
+    }
+    const next = place(order, attempt % 3 === 2 ? LEFT_FIRST : DIRECTIONS);
     if (next.cost < best.cost) best = next;
     missed = next.missed;
   }
+  // On a small map, a quiet country whose name has no room waits for the next zoom level.
+  const quiet = new Set(best.missed.filter(({ props }) => !standsOut(props)).map(({ props }) => props.code));
+  if (declutter && quiet.size > 0) {
+    const features = data.features.filter((feature) => !quiet.has(feature.properties.code));
+    return layoutBubbles({ ...data, features }, map, zoom, { bounds, reserved, namesOnly, declutter });
+  }
   const { labels, leaders } = best;
 
-  const collection = <F extends Feature>(features: F[]) => ({ type: 'FeatureCollection' as const, features });
+  const collection = <F,>(features: F[]) => ({ type: 'FeatureCollection' as const, features });
   return {
     bubbles: collection(
       nodes.map((node): Feature<Point, CountryBubble> => ({

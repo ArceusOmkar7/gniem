@@ -19,7 +19,7 @@ const HAS_TOKEN = typeof TOKEN === 'string' && TOKEN.trim().length > 0;
 const FOCUS_ZOOM = 3;
 /** Overlay corners in px: the key, Mapbox's logo, and the whole top strip once a button joins the key. */
 const LOGO: Reserved = { corner: 'bottom-left', width: 104, height: 36 };
-const KEY: Reserved[] = [{ corner: 'top-left', width: 440, height: 48 }, LOGO];
+const KEY: Reserved[] = [{ corner: 'top-left', width: 404, height: 50 }, LOGO];
 const STRIP: Reserved[] = [{ corner: 'top-left', width: 4000, height: 50 }, LOGO];
 
 type MinimalEventMapProps = {
@@ -90,9 +90,9 @@ export const MinimalEventMap = ({ themeCategory, className = '' }: MinimalEventM
   };
 
   const keys = [
-    { label: 'Critical', color: palette.conflict },
-    { label: 'Elevated', color: palette.elevated },
-    { label: 'Lower', color: palette.quiet },
+    { label: 'Critical', range: '71+', color: palette.conflict },
+    { label: 'Elevated', range: '51+', color: palette.elevated },
+    { label: 'Lower', range: '', color: palette.quiet },
   ];
 
   return (
@@ -135,7 +135,7 @@ export const MinimalEventMap = ({ themeCategory, className = '' }: MinimalEventM
             <NavigationControl position="top-right" showCompass={false} />
             <AttributionControl compact />
             <SelectedCountry />
-            <CountryBubbles data={bubbles} zoom={zoom} bounds={bounds} reserved={focused ? STRIP : KEY} />
+            <CountryBubbles data={bubbles} zoom={zoom} bounds={bounds} declutter reserved={focused ? STRIP : KEY} />
           </Map>
         )}
         <BubbleTooltip hovered={hovered} />
@@ -157,6 +157,7 @@ export const MinimalEventMap = ({ themeCategory, className = '' }: MinimalEventM
                     style={{ background: key.color }}
                   />
                   {key.label}
+                  {key.range && <span className="-ml-0.5 text-ink-3 tabular-nums">{key.range}</span>}
                 </li>
               ))}
               {isCurrent && (
@@ -165,7 +166,6 @@ export const MinimalEventMap = ({ themeCategory, className = '' }: MinimalEventM
                   Unusual
                 </li>
               )}
-              <li className="text-ink-3 max-xl:hidden">Size: events</li>
             </ul>
           )}
         </div>

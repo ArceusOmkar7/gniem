@@ -114,7 +114,7 @@ export const Timeline = ({ themeCategory, className = '' }: { themeCategory: str
             </>
           )}
         </p>
-        <div role="group" aria-label="Quick ranges" className="-mr-2 flex shrink-0 max-sm:-mx-2 max-sm:w-full max-sm:justify-between">
+        <div role="group" aria-label="Quick ranges" className="mb-1 flex shrink-0 gap-0.5 rounded-control bg-well p-0.5 ring-1 ring-line ring-inset max-sm:w-full">
           {DATE_PRESETS.map((preset) => (
             <button
               key={preset.label}
@@ -122,7 +122,7 @@ export const Timeline = ({ themeCategory, className = '' }: { themeCategory: str
               disabled={!available}
               aria-pressed={!!available && !draft && isPreset(preset.days)}
               onClick={() => applyPreset(preset.days)}
-              className="h-7 rounded-control px-2 text-xs pointer-coarse:h-10 pointer-coarse:px-3 text-ink-3 transition-colors duration-150 hover:text-ink aria-pressed:font-semibold aria-pressed:text-accent"
+              className="h-6 flex-1 rounded-[5px] px-2 text-xs font-medium whitespace-nowrap text-ink-3 transition-colors duration-150 hover:text-ink aria-pressed:bg-selected aria-pressed:text-selected-ink pointer-coarse:h-10"
             >
               {preset.label}
             </button>
@@ -131,7 +131,7 @@ export const Timeline = ({ themeCategory, className = '' }: { themeCategory: str
       </div>
 
       {isError ? (
-        <p className="flex h-14 items-center text-xs text-ink-3">Daily counts didn’t load. They will retry on the next refresh.</p>
+        <p className="flex h-18 items-center text-xs text-ink-3">Daily counts didn’t load. They will retry on the next refresh.</p>
       ) : (
         <div className="relative pl-8">
         <div className="absolute top-0 bottom-4 left-0 flex flex-col justify-between text-[0.6875rem] leading-none text-ink-3 tabular-nums" aria-hidden="true">
@@ -148,7 +148,7 @@ export const Timeline = ({ themeCategory, className = '' }: { themeCategory: str
             setDraft(null);
           }}
           onPointerLeave={() => setHovered(null)}
-          className="relative h-14 cursor-crosshair touch-pan-y select-none"
+          className="relative h-18 cursor-crosshair touch-pan-y select-none"
         >
           <div className="absolute inset-x-0 top-0 bottom-4 flex items-end border-y border-line" aria-hidden="true">
             {days.slice(first).map((day, offset) => {
@@ -158,7 +158,7 @@ export const Timeline = ({ themeCategory, className = '' }: { themeCategory: str
                 <div key={day.date || i} className="flex h-full flex-1 items-end px-px">
                   <div
                     className={`flex w-full flex-col justify-end overflow-hidden rounded-t-[2px] transition-opacity duration-150 ${
-                      active ? '' : hovered === i ? 'opacity-80' : 'opacity-50'
+                      active ? '' : hovered === i ? 'opacity-85' : 'opacity-60'
                     }`}
                     style={{ height: `${(day.total / peak) * 100}%` }}
                   >

@@ -74,6 +74,11 @@ export const EventDetail = ({ event }: { event: Event }) => {
               '–'
             )}
           </Fact>
+          {currentAnalysis && (
+            <Fact label="Sentiment of the article">
+              <span className={SENTIMENT_TEXT[currentAnalysis.sentiment]}>{currentAnalysis.sentiment}</span>
+            </Fact>
+          )}
           <Fact label="Coverage">
             <span className="tabular-nums">
               {event.num_mentions.toLocaleString()} mentions in {(event.num_sources ?? 0).toLocaleString()} sources
@@ -209,11 +214,6 @@ const AnalysisResult = ({ analysis }: { analysis: EventAnalysis }) => {
     <>
       <PanelSection title="Article summary" note={`AI generated, ${formatPercent(analysis.confidence ?? 0, 0)} confidence`}>
         <p className="text-sm leading-relaxed text-pretty text-ink">{analysis.summary}</p>
-        <dl className="mt-3">
-          <Fact label="Sentiment">
-            <span className={SENTIMENT_TEXT[analysis.sentiment]}>{analysis.sentiment}</span>
-          </Fact>
-        </dl>
       </PanelSection>
 
       {(images.length > 0 || embeds.length > 0) && (

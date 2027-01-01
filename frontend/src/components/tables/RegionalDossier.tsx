@@ -173,13 +173,14 @@ export const RegionalDossier = ({ countryCode }: { countryCode: string }) => {
             </div>
             <dl className="mt-4 grid grid-cols-3 gap-4">
               {[
-                ['Conflict', formatPercent(risk.conflict_ratio, 0)],
-                ['Goldstein', risk.avg_goldstein != null ? formatSigned(risk.avg_goldstein) : '–'],
-                ['Events', formatCompact(risk.total_events)],
-              ].map(([label, value]) => (
+                ['Conflict share', formatPercent(risk.conflict_ratio, 0), '40% of score'],
+                ['Goldstein', risk.avg_goldstein != null ? formatSigned(risk.avg_goldstein) : '–', '35% of score'],
+                ['Tone', risk.avg_tone != null ? formatSigned(risk.avg_tone) : '–', '25% of score'],
+              ].map(([label, value, weight]) => (
                 <div key={label}>
                   <dt className="text-xs text-ink-3">{label}</dt>
                   <dd className="mt-0.5 text-sm font-medium text-ink tabular-nums">{value}</dd>
+                  <dd className="text-xs text-ink-3">{weight}</dd>
                 </div>
               ))}
             </dl>

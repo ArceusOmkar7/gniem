@@ -1,12 +1,14 @@
 import { useMemo, useState } from 'react';
-import { useQuery } from '@tanstack/react-query';
+import { useQueries, useQuery } from '@tanstack/react-query';
 import { ArrowDown, ArrowUp, ExternalLink } from 'lucide-react';
 
 import { apiService } from '../../services/api';
 import { useStore } from '../../store/useStore';
 import { useCountries } from '../../hooks/useCountries';
+import { useDateWindow } from '../../hooks/useDateWindow';
 import { useDailyTrend } from '../../hooks/useDailyTrend';
 import { useScopedGeo } from '../../hooks/useScopedGeo';
+import { useUnusualActivity } from '../../hooks/useUnusualActivity';
 import { formatDay, formatSigned, headlineFromUrl, hostname } from '../../lib/format';
 import { eventLabel, shortEventLabel } from '../../lib/gdelt-lookups';
 import type { Event } from '../../types';
@@ -21,6 +23,8 @@ const MAX_ROWS = 1000;
 /** On phones the list is part of the page, so it opens in steps. */
 const PHONE_ROWS = 8;
 const POPULAR_MENTIONS = 10;
+/** Latest events per country while the unusual filter is on. */
+const PER_COUNTRY = 15;
 
 type TrendingNewsFeedProps = {
   category: string;
@@ -44,7 +48,7 @@ const kindOf = ({ goldstein_scale: score }: Event): Kind =>
   (score ?? 0) < -2 ? 'conflict' : (score ?? 0) > 2 ? 'cooperative' : 'neutral';
 
 export const TrendingNewsFeed = ({ category, title, themeCategory, className = '' }: TrendingNewsFeedProps) => {
-  const { dateRange, dateWindowReady, eventRootCodes, scope, selectedEventId, setSelectedEvent } = useStore();
+  const { dateRange, dateWindowReady, eventRootCodes, scope, selectedEventId, setSelectedEvent, onlyUnusual } = useStore();
   const geo = useScopedGeo();
   const { nameOf } = useCountries();
   const { data: trend } = useDailyTrend(themeCategory);
@@ -53,8 +57,32 @@ export const TrendingNewsFeed = ({ category, title, themeCategory, className = '
   const [limit, setLimit] = useState(FETCH_SIZE);
   const onlyPopular = category === 'POPULAR' || themeCategory === 'POPULAR_NEWS';
 
-  const { data, isLoading, isFetching, error } = useQuery({
-    enabled: dateWindowReady,
+  // The unusual filter covers several countries, and the API takes one at a time.
+  const { countries: unusual } = useUnusualActivity();
+  const { isCurrent } = useDateWindow();
+  const byUnusual = onlyUnusual && isCurrent && !geo.countryCode && unusual.length > 0;
+  const perCountry = useQueries({
+    queries: (byUnusual ? unusual : []).map(({ code }) => ({
+      queryKey: ['country-events', code, dateRange, eventRootCodes, themeCategory],
+      queryFn: () =>
+        apiService.getGlobalEvents(
+          dateRange[0],
+          dateRange[1],
+          eventRootCodes,
+          PER_COUNTRY,
+          { countryCode: code, stateName: null, cityName: null },
+          themeCategory
+        ),
+      staleTime: 60_000,
+    })),
+    combine: (results) => ({
+      events: results.flatMap((result) => (result.data?.data ?? []) as Event[]),
+      isLoading: results.some((result) => result.isLoading),
+    }),
+  });
+
+  const { data, isLoading: worldLoading, isFetching, error } = useQuery({
+    enabled: dateWindowReady && !byUnusual,
     queryKey: ['global-events', dateRange[0], dateRange[1], eventRootCodes, geo, themeCategory, limit],
     queryFn: () => apiService.getGlobalEvents(dateRange[0], dateRange[1], eventRootCodes, limit, geo, themeCategory),
     staleTime: 60_000,
@@ -62,7 +90,7 @@ export const TrendingNewsFeed = ({ category, title, themeCategory, className = '
   });
 
   const events = useMemo<Event[]>(() => {
-    const all: Event[] = data?.data ?? [];
+    const all: Event[] = byUnusual ? perCountry.events : data?.data ?? [];
     const kept = onlyPopular ? all.filter((event) => Number(event.num_mentions ?? 0) > POPULAR_MENTIONS) : [...all];
     const direction = sort.descending ? -1 : 1;
     return kept.sort(
@@ -70,9 +98,10 @@ export const TrendingNewsFeed = ({ category, title, themeCategory, className = '
         direction * (sortValue(a, sort.key) - sortValue(b, sort.key)) ||
         sortValue(b, 'num_mentions') - sortValue(a, 'num_mentions')
     );
-  }, [data, onlyPopular, sort]);
+  }, [data, byUnusual, perCountry.events, onlyPopular, sort]);
+  const isLoading = byUnusual ? perCountry.isLoading : worldLoading;
 
-  const mayHaveMore = (data?.data?.length ?? 0) >= limit && limit < MAX_ROWS;
+  const mayHaveMore = !byUnusual && (data?.data?.length ?? 0) >= limit && limit < MAX_ROWS;
   const loadMore = () => {
     if (mayHaveMore) setLimit((value) => Math.min(value * 2, MAX_ROWS));
     setPhoneRows((value) => value + 12);
@@ -105,20 +134,23 @@ export const TrendingNewsFeed = ({ category, title, themeCategory, className = '
       <div className={`${GRID} h-11 shrink-0 border-b border-line text-xs text-ink-3`}>
         <span className="flex min-w-0 items-baseline gap-2 @max-xl:col-span-full">
           <h2 className="flex min-w-0 text-base font-semibold tracking-[-0.005em] text-ink">
-            <span className="shrink-0">{title}</span>
+            <span className="shrink-0">
+              {title}
+              {byUnusual && ` in ${unusual.length} unusual countries`}
+            </span>
             {scope && (
               <span className="ml-[0.25em] flex min-w-0 gap-[0.25em]">
                 in <CountryName display={nameOf(scope)} code={scope} />
               </span>
             )}
           </h2>
-          {total > 0 && events.length > 0 && (
+          {total > 0 && events.length > 0 && !byUnusual && (
             <span className="shrink-0 tabular-nums @max-xl:hidden">
               {Math.min(events.length, total).toLocaleString()} of {total.toLocaleString()}
             </span>
           )}
           {/* An open country swaps the Country column for Type, which says the same in words. */}
-          {category === 'ALL' && !scope && (
+          {category === 'ALL' && !scope && !byUnusual && (
             <span
               className="ml-auto flex shrink-0 items-center gap-3 self-center @xl:ml-3"
               aria-hidden="true"
@@ -174,8 +206,8 @@ export const TrendingNewsFeed = ({ category, title, themeCategory, className = '
                         {headline}
                       </button>
                       <span className="mt-0.5 block truncate text-xs text-ink-3 @xl:hidden">
-                        {scope ? shortEventLabel(event) : nameOf(event.action_geo_country_code)}, {hostname(event.source_url)},{' '}
-                        {formatDay(event.sql_date)}
+                        {scope ? shortEventLabel(event) : nameOf(event.action_geo_country_code)}, {formatDay(event.sql_date)},{' '}
+                        {event.num_mentions.toLocaleString()} mentions
                       </span>
                     </div>
                   </div>

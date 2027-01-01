@@ -29,7 +29,7 @@ type SortKey = 'country' | 'score' | 'change' | 'conflict' | 'events' | 'usual';
 
 const ROW = 'grid items-center gap-x-2.5 px-4 sm:px-5';
 const GRID =
-  'grid-cols-[minmax(0,1fr)_2.25rem_2.375rem_2.875rem_4.75rem] xl:grid-cols-[minmax(0,1fr)_2.25rem_2.375rem_3rem_2.875rem_4.5rem]';
+  'grid-cols-[minmax(0,1fr)_2.25rem_2.375rem_2.875rem_5rem] xl:grid-cols-[minmax(0,1fr)_2.25rem_2.375rem_3rem_2.875rem_5rem]';
 /** Past ranges have no weekly change or unusual activity to show. */
 const PAST_GRID = 'grid-cols-[minmax(0,1fr)_3rem_4rem] xl:grid-cols-[minmax(0,1fr)_3rem_4.5rem_4.5rem]';
 const PHONE_ROWS = 10;
@@ -37,7 +37,7 @@ const PHONE_ROWS = 10;
 const COLUMNS: { key: SortKey; label: string; name: string }[] = [
   { key: 'country', label: 'Country', name: 'country' },
   { key: 'score', label: 'Threat', name: 'threat score' },
-  { key: 'change', label: '7-day', name: 'change in 7 days' },
+  { key: 'change', label: '7-day', name: 'change in 7 days (20 busiest countries)' },
   { key: 'conflict', label: 'Conflict', name: 'conflict share' },
   { key: 'events', label: 'Events', name: 'events' },
   { key: 'usual', label: 'Unusual', name: 'unusual activity' },
@@ -56,12 +56,8 @@ const cause = ({ reason }: UnusualCountry) =>
   /tone/i.test(reason ?? '') ? 'Tone' : /mention/i.test(reason ?? '') ? 'Mentions' : 'Pattern';
 
 const Change = ({ value }: { value: number | undefined }) => {
-  if (value == null)
-    return (
-      <span className="text-ink-3" title="No comparison: only the 20 busiest countries are compared week to week">
-        –
-      </span>
-    );
+  // Only the 20 busiest countries are compared week to week; the rest stay blank.
+  if (value == null) return null;
   if (value === 0) return <span className="text-ink-3">0</span>;
   const Arrow = value > 0 ? ArrowUp : ArrowDown;
   return (
@@ -174,7 +170,7 @@ export const CountryTable = ({ className = '' }: { className?: string }) => {
                   type="button"
                   aria-label={`Sort by ${name}${active ? (sort.descending ? ', highest first' : ', lowest first') : ''}`}
                   onClick={() => setSort({ key, descending: active ? !sort.descending : true })}
-                  className={`flex h-full items-center gap-0.5 whitespace-nowrap hover:text-ink ${key === 'country' ? '' : 'justify-end'} ${key === 'conflict' ? 'max-xl:hidden' : ''} ${
+                  className={`flex h-full items-center gap-0.5 whitespace-nowrap hover:text-ink ${key === 'country' ? '' : key === 'usual' ? 'pl-2' : 'justify-end'} ${key === 'conflict' ? 'max-xl:hidden' : ''} ${
                     active ? 'font-semibold text-ink' : ''
                   }`}
                 >
@@ -204,7 +200,7 @@ export const CountryTable = ({ className = '' }: { className?: string }) => {
                   {number(row.events?.toLocaleString() ?? '–', 'text-ink-2')}
                   {isCurrent && (
                     <span
-                      className="flex items-center justify-end gap-1 text-ink tabular-nums"
+                      className="flex items-center gap-1 pl-2 text-ink tabular-nums"
                       title={row.unusual && describe(row.unusual)}
                     >
                       {row.unusual && (

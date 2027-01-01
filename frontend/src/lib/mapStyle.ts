@@ -28,7 +28,7 @@ const DARK: MapPalette = {
   land: '#463c32',
   water: '#1b302d',
   space: '#1a1613',
-  ramp: ['#6a4a8f', '#a861b8', '#e07fb0', '#fbb89a', '#fff3d6'],
+  ramp: ['#8f68c0', '#b86cc4', '#e07fb0', '#fbb89a', '#fff3d6'],
   volume: '#6fcdb7',
   quiet: '#b9a78f',
   conflict: '#f0705f',
@@ -81,11 +81,11 @@ const WEIGHT: ExpressionSpecification = [
 
 export function heatmapPaint(isDark: boolean): NonNullable<HeatmapLayerSpecification['paint']> {
   const { ramp } = mapPalette(isDark);
-  const alphas = [0.42, 0.7, 0.82, 0.92, 0.97];
+  const alphas = [0.5, 0.72, 0.82, 0.92, 0.97];
   return {
     'heatmap-weight': WEIGHT,
-    'heatmap-intensity': ['interpolate', ['linear'], ['zoom'], 0, 0.34, 1, 0.52, 2, 0.55, 4, 0.9, 9, 1.4],
-    'heatmap-radius': ['interpolate', ['linear'], ['zoom'], 0, 8, 1, 12, 3, 21, 6, 28, 9, 34],
+    'heatmap-intensity': ['interpolate', ['linear'], ['zoom'], 0, 0.3, 1, 0.42, 2, 0.55, 4, 0.9, 9, 1.4],
+    'heatmap-radius': ['interpolate', ['linear'], ['zoom'], 0, 10, 1, 15, 3, 24, 6, 28, 9, 34],
     'heatmap-color': [
       'interpolate', ['linear'], ['heatmap-density'],
       0, withAlpha(ramp[0], 0),
@@ -222,14 +222,6 @@ export function bubblePaint(isDark: boolean, onlyUnusual = false): NonNullable<C
   };
 }
 
-/** A pin-prick that ties each name to its country without hiding the heat. */
-export const anchorPaint = (isDark: boolean): NonNullable<CircleLayerSpecification['paint']> => ({
-  'circle-radius': 1.75,
-  'circle-color': mapPalette(isDark).ink,
-  'circle-stroke-width': 1,
-  'circle-stroke-color': mapPalette(isDark).space,
-});
-
 export function unusualRingPaint(isDark: boolean): NonNullable<CircleLayerSpecification['paint']> {
   return {
     'circle-color': 'transparent',
@@ -273,7 +265,7 @@ export function showBaseCountryLabels(map: MapboxMap, everyZoom: boolean) {
 /** A heatmap needs a darker (or plainer) ground than the bubbles do. */
 export function setHeatmapGround(map: MapboxMap, isDark: boolean, active: boolean) {
   if (map.getLayer('land')?.type !== 'background') return;
-  map.setPaintProperty('land', 'background-color', active && isDark ? '#3d332b' : mapPalette(isDark).land);
+  map.setPaintProperty('land', 'background-color', active && isDark ? '#332a23' : mapPalette(isDark).land);
 }
 
 /**

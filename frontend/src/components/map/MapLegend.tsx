@@ -71,12 +71,12 @@ export const MapLegend = ({ zoom, isAggregated }: { zoom: number; isAggregated: 
           </>
         ) : (
           <>
-            <Key mark={<span className="rounded-full ring-2 ring-ink"><Swatch color={palette.conflict} diameter={10} /></span>}>Critical</Key>
-            <Key mark={<span className="rounded-full ring-1 ring-ink"><Swatch color={palette.elevated} diameter={10} /></span>}>Elevated</Key>
-            <Key mark={<Swatch color={palette.quiet} diameter={10} />}>Lower threat</Key>
+            <Key mark={<span className="rounded-full ring-2 ring-ink"><Swatch color={palette.conflict} diameter={10} /></span>}>Critical <span className="text-ink-3 tabular-nums">71+</span></Key>
+            <Key mark={<span className="rounded-full ring-1 ring-ink"><Swatch color={palette.elevated} diameter={10} /></span>}>Elevated <span className="text-ink-3 tabular-nums">51+</span></Key>
+            <Key mark={<Swatch color={palette.quiet} diameter={10} />}>Lower</Key>
             {isCurrent && <Key mark={<UnusualMark />}>Unusual</Key>}
             <li className="flex items-center gap-2 border-l border-line-strong pl-4 text-ink-3 tabular-nums max-sm:hidden">
-              {[100, 2500].map((size) => (
+              {[100, 1000].map((size) => (
                 <span key={size} className="flex items-center gap-1.5">
                   <Swatch color={palette.quiet} diameter={countryRadius(size, zoom) * 2} />
                   {size.toLocaleString()}

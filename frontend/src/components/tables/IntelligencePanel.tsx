@@ -102,7 +102,7 @@ export const IntelligencePanel = () => {
               <h2 className="font-serif text-xl leading-7 font-semibold text-balance text-ink">
                 {headlineFromUrl(selectedEvent.source_url) ?? eventLabel(selectedEvent)}
               </h2>
-              <p className="mt-1.5 flex flex-wrap items-baseline gap-x-1.5 text-ui text-ink-3">
+              <p className="mt-1.5 flex flex-wrap items-baseline gap-x-1 text-ui text-ink-3">
                 {eventLabel(selectedEvent)}
                 {eventCountry && (
                   <>

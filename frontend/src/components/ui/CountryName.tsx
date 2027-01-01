@@ -16,7 +16,7 @@ export const CountryName = ({
     <span className={`flex min-w-0 items-baseline ${className}`} title={suffix ? `${name} (${suffix})` : name}>
       <span className="truncate">{name}</span>
       {suffix && (
-        <span className="ml-[0.25em] shrink-0 text-[max(0.75rem,0.75em)] font-normal tracking-normal text-ink-3">
+        <span className="ml-[0.25em] shrink-0 leading-none text-[max(0.75rem,0.75em)] font-normal tracking-normal text-ink-3">
           ({suffix})
         </span>
       )}
