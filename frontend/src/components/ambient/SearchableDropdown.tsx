@@ -1,122 +1,169 @@
-import { useEffect, useMemo, useRef, useState } from 'react';
-import { ChevronDown, Search } from 'lucide-react';
+import { useEffect, useId, useMemo, useRef, useState } from 'react';
+import type { KeyboardEvent } from 'react';
+import { Check, ChevronDown, Search } from 'lucide-react';
+
+import { useDismiss } from '../../hooks/useDismiss';
 
 export type DropdownOption = {
   value: string | null;
   label: string;
   count?: number;
-  disabled?: boolean;
-  disabledReason?: string;
 };
 
 type SearchableDropdownProps = {
   title: string;
   value: string | null;
   options: DropdownOption[];
-  placeholder?: string;
+  /** Shown when nothing is selected, e.g. "All". */
+  placeholder: string;
+  /** The value that means "no filter"; the control is highlighted for any other. */
+  defaultValue?: string | null;
   onChange: (value: string | null) => void;
   disabled?: boolean;
   disabledReason?: string;
-  widthClass?: string;
 };
+
+const SEARCH_THRESHOLD = 8;
+const MENU_WIDTH = 256;
 
 export const SearchableDropdown = ({
   title,
   value,
   options,
   placeholder,
+  defaultValue = null,
   onChange,
   disabled = false,
   disabledReason,
-  widthClass = 'min-w-[220px]',
 }: SearchableDropdownProps) => {
   const [open, setOpen] = useState(false);
   const [query, setQuery] = useState('');
-  const wrapperRef = useRef<HTMLDivElement | null>(null);
+  const [activeIndex, setActiveIndex] = useState(0);
+  const [position, setPosition] = useState({ top: 0, left: 0 });
+  const wrapperRef = useRef<HTMLDivElement>(null);
+  const triggerRef = useRef<HTMLButtonElement>(null);
+  const listRef = useRef<HTMLDivElement>(null);
+  const listId = useId();
 
-  const selected = useMemo(
-    () => options.find((opt) => opt.value === value) || null,
-    [options, value]
-  );
+  const close = () => {
+    setOpen(false);
+    setQuery('');
+  };
+  useDismiss(wrapperRef, open, close);
 
   const filtered = useMemo(() => {
     const needle = query.trim().toLowerCase();
-    if (!needle) return options;
-    return options.filter((opt) => opt.label.toLowerCase().includes(needle));
+    return needle ? options.filter((opt) => opt.label.toLowerCase().includes(needle)) : options;
   }, [options, query]);
+
+  const selected = options.find((opt) => opt.value === value);
+  const isFiltering = value !== defaultValue && !!selected;
+  const searchable = options.length > SEARCH_THRESHOLD;
 
   useEffect(() => {
     if (!open) return;
-    const handleClick = (event: MouseEvent) => {
-      if (!wrapperRef.current) return;
-      if (!wrapperRef.current.contains(event.target as Node)) {
-        setOpen(false);
-      }
-    };
-    document.addEventListener('mousedown', handleClick);
-    return () => document.removeEventListener('mousedown', handleClick);
-  }, [open]);
+    listRef.current
+      ?.querySelector<HTMLElement>(`[data-index="${activeIndex}"]`)
+      ?.scrollIntoView({ block: 'nearest' });
+  }, [open, activeIndex]);
 
-  const displayLabel = selected?.label || placeholder || 'Select';
-  const isDisabled = disabled || false;
-  const disabledTitle = disabledReason || (disabled ? 'Unavailable' : undefined);
+  const toggle = () => {
+    if (open) return close();
+    setActiveIndex(Math.max(0, options.findIndex((opt) => opt.value === value)));
+    const rect = triggerRef.current?.getBoundingClientRect();
+    if (rect) {
+      setPosition({ top: rect.bottom + 6, left: Math.max(8, Math.min(rect.left, window.innerWidth - MENU_WIDTH - 8)) });
+    }
+    setOpen(true);
+  };
+
+  const choose = (option: DropdownOption | undefined) => {
+    if (!option) return;
+    onChange(option.value);
+    close();
+    triggerRef.current?.focus();
+  };
+
+  const onKeyDown = (event: KeyboardEvent) => {
+    if (!open) return;
+    if (event.key === 'ArrowDown' || event.key === 'ArrowUp') {
+      event.preventDefault();
+      const step = event.key === 'ArrowDown' ? 1 : -1;
+      setActiveIndex((i) => Math.max(0, Math.min(filtered.length - 1, i + step)));
+    } else if (event.key === 'Enter') {
+      event.preventDefault();
+      choose(filtered[activeIndex]);
+    } else if (event.key === 'Tab') {
+      close();
+    }
+  };
 
   return (
-    <div className={`flex flex-col gap-1 ${widthClass}`} ref={wrapperRef}>
-      <span className="text-[9px] font-mono uppercase tracking-widest text-white/50">{title}</span>
+    <div className="relative shrink-0" ref={wrapperRef} onKeyDown={onKeyDown}>
       <button
+        ref={triggerRef}
         type="button"
-        onClick={() => !isDisabled && setOpen((prev) => !prev)}
-        className={`flex items-center justify-between gap-2 px-3 py-2 rounded border text-[11px] font-mono uppercase tracking-widest transition-colors ${isDisabled
-          ? 'border-white/10 text-white/30 bg-surface-900/40 cursor-not-allowed'
-          : 'border-white/15 text-white/70 bg-surface-900 hover:border-cyber-blue/40'
-        }`}
-        title={disabledTitle}
+        onClick={toggle}
+        disabled={disabled}
+        aria-haspopup="listbox"
+        aria-expanded={open}
+        aria-controls={open ? listId : undefined}
+        title={disabled ? disabledReason : undefined}
+        className={`on-brand control ${isFiltering ? 'border-accent bg-raised' : ''}`}
       >
-        <span className="truncate">{displayLabel}</span>
-        <ChevronDown size={14} className="text-white/40" />
+        <span className="font-normal text-ink-3">{title}</span>
+        <span className="max-w-44 truncate text-ink">{selected?.label ?? placeholder}</span>
+        <ChevronDown size={14} className="-mr-1 text-ink-3" />
       </button>
 
-      {open && !isDisabled && (
-        <div className="relative">
-          <div className="absolute top-2 left-0 right-0 z-50 rounded border border-white/10 bg-surface-900 shadow-xl">
-            <div className="flex items-center gap-2 px-3 py-2 border-b border-white/10">
-              <Search size={12} className="text-white/40" />
+      {open && (
+        <div // Fixed, so the scrolling filter row on phones can't clip it.
+          style={position}
+          className="fixed z-50 w-64 animate-pop rounded-panel border border-line-strong bg-panel shadow-pop">
+          {searchable && (
+            <div className="flex items-center gap-2 border-b border-line px-3">
+              <Search size={14} className="shrink-0 text-ink-3" />
               <input
+                autoFocus
                 value={query}
-                onChange={(e) => setQuery(e.target.value)}
-                placeholder="Search..."
-                className="w-full bg-transparent text-[11px] font-mono text-white/70 outline-none"
+                onChange={(event) => {
+                  setQuery(event.target.value);
+                  setActiveIndex(0);
+                }}
+                aria-label={`Search ${title.toLowerCase()}`}
+                placeholder={`Search ${title.toLowerCase()}`}
+                className="h-10 w-full bg-transparent text-ui text-ink outline-none placeholder:text-ink-3"
               />
             </div>
-            <div className="max-h-56 overflow-y-auto custom-scrollbar">
-              {filtered.length === 0 ? (
-                <div className="px-3 py-2 text-[11px] font-mono text-white/40">No matches</div>
-              ) : (
-                filtered.map((opt) => (
-                  <button
-                    key={`${opt.label}-${opt.value ?? 'null'}`}
-                    type="button"
-                    onClick={() => {
-                      if (opt.disabled) return;
-                      onChange(opt.value ?? null);
-                      setOpen(false);
-                      setQuery('');
-                    }}
-                    className={`w-full flex items-center justify-between px-3 py-2 text-left text-[11px] font-mono uppercase tracking-widest transition-colors ${opt.disabled
-                      ? 'text-white/30 cursor-not-allowed'
-                      : 'text-white/70 hover:bg-white/5'
-                    }`}
-                    title={opt.disabledReason}
-                  >
-                    <span className="truncate">{opt.label}</span>
-                    {typeof opt.count === 'number' && (
-                      <span className="text-[10px] text-white/30">{opt.count.toLocaleString()}</span>
-                    )}
-                  </button>
-                ))
-              )}
-            </div>
+          )}
+          <div ref={listRef} id={listId} role="listbox" aria-label={title} className="max-h-72 overflow-y-auto p-1">
+            {filtered.length === 0 && (
+              <p className="px-3 py-4 text-center text-xs text-ink-3">No match for “{query}”</p>
+            )}
+            {filtered.map((option, index) => {
+              const isSelected = option.value === value;
+              return (
+                <button
+                  key={option.value ?? 'all'}
+                  type="button"
+                  role="option"
+                  tabIndex={-1}
+                  data-index={index}
+                  aria-selected={isSelected}
+                  onClick={() => choose(option)}
+                  onPointerMove={() => setActiveIndex(index)}
+                  className={`flex w-full items-center gap-2 rounded-control px-2.5 py-1.5 text-left text-ui pointer-coarse:py-3 ${
+                    index === activeIndex ? 'bg-raised text-ink' : 'text-ink-2'
+                  }`}
+                >
+                  <Check size={14} className={`shrink-0 text-accent ${isSelected ? '' : 'invisible'}`} />
+                  <span className="min-w-0 flex-1 truncate">{option.label}</span>
+                  {option.count != null && (
+                    <span className="text-xs text-ink-3 tabular-nums">{option.count.toLocaleString()}</span>
+                  )}
+                </button>
+              );
+            })}
           </div>
         </div>
       )}

@@ -1,146 +1,149 @@
-import React, { useMemo, useRef, useState, useCallback } from 'react';
-import Map, { Layer, Source } from 'react-map-gl/mapbox';
-import type { MapRef } from 'react-map-gl/mapbox';
-import type { Feature, FeatureCollection, Point } from 'geojson';
-import { useQuery } from '@tanstack/react-query';
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import Map, { AttributionControl, NavigationControl } from 'react-map-gl/mapbox';
+import type { MapMouseEvent, MapRef, ViewState } from 'react-map-gl/mapbox';
+import { Globe } from 'lucide-react';
+
+import { useCountryBubbles, type CountryBubble } from '../../hooks/useCountryBubbles';
+import { useIsPhone } from '../../hooks/useIsPhone';
 import { useStore } from '../../store/useStore';
-import { apiService } from '../../services/api';
-import type { MapAggregation } from '../../types';
+import { COUNTRY_MAX_ZOOM, MAP_FONT, mapPalette, showBaseCountryLabels, tuneBasemap, overviewView } from '../../lib/mapStyle';
+import { BubbleTooltip, type HoveredBubble } from './BubbleTooltip';
+import type { Bounds, Reserved } from '../../lib/layoutBubbles';
+import { COUNTRY_BUBBLE_LAYER, CountryBubbles } from './CountryBubbles';
+import { CountryKey } from './MapLegend';
+import { MapUnavailable } from './MapUnavailable';
+import { SelectedCountry } from './SelectedCountry';
 
-const MAPBOX_ACCESS_TOKEN = import.meta.env.VITE_MAPBOX_ACCESS_TOKEN;
-const HAS_MAPBOX_TOKEN =
-  typeof MAPBOX_ACCESS_TOKEN === 'string' && MAPBOX_ACCESS_TOKEN.trim().length > 0;
+const TOKEN = import.meta.env.VITE_MAPBOX_ACCESS_TOKEN;
+const HAS_TOKEN = typeof TOKEN === 'string' && TOKEN.trim().length > 0;
+const FOCUS_ZOOM = 3;
+/** Overlay corners in px: the key, Mapbox's logo, and the button that joins them over a close-up. */
+const LOGO: Reserved = { corner: 'bottom-left', width: 104, height: 36 };
+const KEY: Reserved[] = [{ corner: 'top-left', width: 156, height: 178 }, LOGO];
+const NOTHING: Reserved[] = [LOGO];
+const WITH_BUTTON: Reserved[] = [...KEY, { corner: 'top-right', width: 210, height: 50 }];
 
-export const MinimalEventMap: React.FC<{ themeCategory?: string | null }> = ({ themeCategory }) => {
-  const {
-    viewState,
-    setViewState,
-    dateRange,
-    eventRootCodes,
-    geoFilter,
-    dateWindowReady,
-    isDarkTheme,
-  } = useStore();
+type MinimalEventMapProps = {
+  themeCategory: string | null;
+  className?: string;
+};
 
+export const MinimalEventMap = ({ themeCategory, className = '' }: MinimalEventMapProps) => {
+  const { selectedCountry, setSelectedCountry, setSelectedEvent, isDarkTheme } = useStore();
+  const bubbles = useCountryBubbles(themeCategory, HAS_TOKEN);
   const mapRef = useRef<MapRef>(null);
-  const [mapBBox, setMapBBox] = useState({ n: 90, s: -90, e: 180, w: -180 });
-
-  const updateBBox = useCallback(() => {
+  const movedView = useRef<ViewState | null>(null);
+  const [hovered, setHovered] = useState<HoveredBubble | null>(null);
+  const [worldFor, setWorldFor] = useState<string | null>(null);
+  const [zoom, setZoom] = useState(0.9);
+  const [bounds, setBounds] = useState<Bounds>();
+  const readView = () => {
     const map = mapRef.current?.getMap();
-    if (!map) return;
-    const bounds = map.getBounds();
-    if (!bounds) return;
-    setMapBBox({
-      w: bounds.getWest(),
-      s: bounds.getSouth(),
-      e: bounds.getEast(),
-      n: bounds.getNorth(),
-    });
-  }, []);
+    const visible = map?.getBounds();
+    if (!map || !visible) return;
+    setZoom(map.getZoom());
+    const next: Bounds = [visible.getWest(), visible.getSouth(), visible.getEast(), visible.getNorth()];
+    setBounds((prev) => (prev?.every((edge, i) => edge === next[i]) ? prev : next));
+  };
+  const palette = mapPalette(isDarkTheme);
+  const isPhone = useIsPhone();
 
-  const { data: mapResponse } = useQuery({
-    queryKey: ['minimal-map-data', mapBBox, viewState.zoom, dateRange, eventRootCodes, geoFilter, themeCategory],
-    queryFn: () => apiService.getMapData(
-      mapBBox,
-      viewState.zoom,
-      dateRange[0],
-      dateRange[1],
-      eventRootCodes,
-      geoFilter,
-      themeCategory
-    ),
-    enabled: dateWindowReady,
-    staleTime: 60000,
-  });
+  const focused = !!selectedCountry && worldFor !== selectedCountry;
+  const center = useMemo(
+    () => bubbles.features.find((f) => f.properties.code === selectedCountry)?.geometry.coordinates as
+      | [number, number]
+      | undefined,
+    [bubbles, selectedCountry]
+  );
 
-  const geoJson = useMemo<FeatureCollection<Point, any> | null>(() => {
-    if (!mapResponse?.data || mapResponse.count === 0) return null;
-    return {
-      type: 'FeatureCollection',
-      features: (mapResponse.data as any[]).map(
-        (d): Feature<Point, any> => ({
-          type: 'Feature',
-          geometry: { type: 'Point', coordinates: [d.lon ?? d.ActionGeo_Long, d.lat ?? d.ActionGeo_Lat] },
-          properties: { ...d },
-        })
-      ),
-    };
-  }, [mapResponse]);
+  // Frame the selected country, or the whole world. A hand-moved map is left alone.
+  const frame = useCallback(
+    (duration: number) => {
+      if (movedView.current) return;
+      if (focused && center) mapRef.current?.easeTo({ center, zoom: FOCUS_ZOOM, offset: [0, 20], duration });
+      else mapRef.current?.easeTo({ ...overviewView(mapRef.current.getContainer().clientWidth), duration });
+    },
+    [focused, center]
+  );
+  useEffect(() => {
+    movedView.current = null;
+    frame(700);
+  }, [frame]);
 
-  if (!HAS_MAPBOX_TOKEN) return <div className="w-full h-full bg-surface-900" />;
+  const tuneStyle = () => {
+    const map = mapRef.current?.getMap();
+    if (map && tuneBasemap(map, isDarkTheme)) showBaseCountryLabels(map, false);
+  };
+
+  const bubbleAt = (event: MapMouseEvent) => event.features?.find((f) => f.layer?.id === COUNTRY_BUBBLE_LAYER);
+
+  const onClick = (event: MapMouseEvent) => {
+    const code = bubbleAt(event)?.properties?.code;
+    if (!code) return;
+    setHovered(null);
+    setSelectedEvent(null); // must precede setSelectedCountry
+    setSelectedCountry(code);
+  };
+
+  const onHover = (event: MapMouseEvent) => {
+    const bubble = bubbleAt(event);
+    setHovered(bubble?.properties ? { ...(bubble.properties as CountryBubble), x: event.point.x, y: event.point.y } : null);
+  };
 
   return (
-    <div className="w-full h-full grayscale-[0.2] opacity-90 transition-opacity duration-500">
-      <Map
-        ref={mapRef}
-        {...viewState}
-        projection="mercator"
-        pitch={0}
-        bearing={0}
-        dragRotate={false}
-        touchZoomRotate={false}
-        onMove={evt => setViewState(evt.viewState)}
-        onLoad={updateBBox}
-        onMoveEnd={updateBBox}
-        mapboxAccessToken={MAPBOX_ACCESS_TOKEN}
-        mapStyle={isDarkTheme ? 'mapbox://styles/mapbox/dark-v11' : 'mapbox://styles/mapbox/light-v11'}
-        style={{ width: '100%', height: '100%' }}
-      >
-        {geoJson && (
-          <Source id="minimal-source" type="geojson" data={geoJson}>
-            <Layer
-              id="minimal-heat"
-              type="heatmap"
-              paint={{
-                'heatmap-weight': [
-                  'interpolate',
-                  ['linear'],
-                  ['ln', ['+', ['coalesce', ['get', 'intensity'], ['get', 'num_mentions'], 1], 1]],
-                  0, 0,
-                  10, 1
-                ],
-                'heatmap-intensity': [
-                  'interpolate',
-                  ['linear'],
-                  ['zoom'],
-                  0, 0.2,
-                  3, 0.6,
-                  6, 1.0,
-                  9, 1.5
-                ],
-                'heatmap-radius': [
-                  'interpolate',
-                  ['linear'],
-                  ['zoom'],
-                  0, 4,
-                  3, 10,
-                  6, 18,
-                  9, 25
-                ],
-                'heatmap-color': [
-                  'interpolate',
-                  ['linear'],
-                  ['heatmap-density'],
-                  0, 'rgba(0, 0, 0, 0)',
-                  0.15, 'rgba(0, 243, 255, 0.2)',
-                  0.4, 'rgba(0, 255, 65, 0.45)',
-                  0.65, 'rgba(255, 210, 0, 0.65)',
-                  0.85, 'rgba(255, 110, 0, 0.8)',
-                  0.98, 'rgba(255, 0, 60, 0.95)'
-                ],
-                'heatmap-opacity': [
-                  'interpolate',
-                  ['linear'],
-                  ['zoom'],
-                  0, 0.75,
-                  6, 0.6,
-                  9, 0.4
-                ]
-              }}
-            />
-          </Source>
+    <section aria-label="Events per country" className={`relative min-w-0 overflow-hidden ${className}`}>
+        {!HAS_TOKEN ? (
+          <MapUnavailable />
+        ) : (
+          <Map
+            ref={mapRef}
+            initialViewState={{ longitude: 12, latitude: 22, zoom: 1 }}
+            projection="mercator"
+            renderWorldCopies={false}
+            localFontFamily={MAP_FONT}
+            maxZoom={COUNTRY_MAX_ZOOM}
+            scrollZoom={false}
+            // On a phone the page has to keep scrolling under the finger.
+            dragPan={!isPhone}
+            touchZoomRotate={!isPhone}
+            attributionControl={false}
+            dragRotate={false}
+            touchPitch={false}
+            onClick={onClick}
+            onMouseMove={onHover}
+            onMouseLeave={() => setHovered(null)}
+            cursor={hovered ? 'pointer' : undefined}
+            interactiveLayerIds={[COUNTRY_BUBBLE_LAYER]}
+            onResize={() => requestAnimationFrame(() => frame(0))}
+            onLoad={() => {
+              frame(0);
+              readView();
+            }}
+            onMoveEnd={(event) => {
+              readView();
+              // Mapbox also reports container resizes as moves; only count the user's own.
+              const cause = event.originalEvent;
+              if (cause instanceof UIEvent && cause.type !== 'resize') movedView.current = event.viewState;
+            }}
+            onStyleData={tuneStyle}
+            mapboxAccessToken={TOKEN}
+            mapStyle={palette.style}
+            style={{ position: 'absolute', inset: 0, background: palette.water }}
+          >
+            <NavigationControl position="top-right" showCompass={false} />
+            <AttributionControl compact />
+            <SelectedCountry />
+            <CountryBubbles data={bubbles} zoom={zoom} bounds={bounds} reserved={isPhone ? NOTHING : focused ? WITH_BUTTON : KEY} />
+          </Map>
         )}
-      </Map>
-    </div>
+        <BubbleTooltip hovered={hovered} />
+        {focused && (
+          <button type="button" onClick={() => setWorldFor(selectedCountry)} className="control absolute top-3 right-14 z-10">
+            <Globe size={13} />
+            Show the world
+          </button>
+        )}
+        {HAS_TOKEN && <CountryKey zoom={zoom} className="absolute top-3 left-3 z-10 max-lg:hidden" />}
+    </section>
   );
 };

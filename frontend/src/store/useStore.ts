@@ -1,5 +1,5 @@
 import { create } from 'zustand';
-import type { ViewState, Event, EventAnalysis, ThreatCountryEntry } from '../types';
+import type { ViewState, Event, EventAnalysis } from '../types';
 
 interface DashboardState {
   // Map State
@@ -10,8 +10,19 @@ interface DashboardState {
   selectedEventId: number | null;
   selectedEvent: Event | null;
   setSelectedEvent: (event: Event | null) => void;
+  /** The list an event was opened from, for stepping through it. */
+  eventQueue: Event[];
+  setEventQueue: (events: Event[]) => void;
   selectedCountry: string | null;
   setSelectedCountry: (countryCode: string | null) => void;
+  /** Country the lists are narrowed to. Survives opening one of its events. */
+  scope: string | null;
+  /** Country under the pointer in the table, echoed on the map. */
+  hoveredCountry: string | null;
+  setHoveredCountry: (countryCode: string | null) => void;
+  /** Shows only countries with unusual activity, in the table and on the maps. */
+  onlyUnusual: boolean;
+  setOnlyUnusual: (onlyUnusual: boolean) => void;
 
   // Analysis State
   currentAnalysis: EventAnalysis | null;
@@ -40,23 +51,15 @@ interface DashboardState {
   // UI State
   mapMode: 'heatmap' | 'clusters';
   setMapMode: (mode: 'heatmap' | 'clusters') => void;
-  tickerCollapsed: boolean;
-  setTickerCollapsed: (v: boolean) => void;
-  dateSliderCollapsed: boolean;
-  setDateSliderCollapsed: (v: boolean) => void;
-  threatCardCollapsed: boolean;
-  setThreatCardCollapsed: (v: boolean) => void;
-  topThreats: ThreatCountryEntry[];
-  setTopThreats: (threats: ThreatCountryEntry[]) => void;
 
   // Theme
   isDarkTheme: boolean;
   setIsDarkTheme: (v: boolean) => void;
 }
 
-const getSevenDaysAgo = () => {
+const getWeekStart = () => {
   const d = new Date();
-  d.setDate(d.getDate() - 7);
+  d.setDate(d.getDate() - 6); // seven days including today
   return d.toISOString().split('T')[0];
 };
 
@@ -64,20 +67,25 @@ const getToday = () => {
   return new Date().toISOString().split('T')[0];
 };
 
+/** Where the full map starts. It frames the world itself while this is untouched. */
+export const INITIAL_VIEW: ViewState = { longitude: 15, latitude: 22, zoom: 1.2, pitch: 0, bearing: 0 };
+
 export const useStore = create<DashboardState>((set) => ({
   // Defaults
-  viewState: {
-    longitude: 20,
-    latitude: 20,
-    zoom: 2,
-    pitch: 0,
-    bearing: 0,
-  },
+  viewState: INITIAL_VIEW,
   setViewState: (viewState) => set({ viewState }),
   
   selectedEventId: null,
   selectedEvent: null,
+  eventQueue: [],
+  setEventQueue: (eventQueue) => set({ eventQueue }),
+  scope: null,
+  hoveredCountry: null,
+  setHoveredCountry: (hoveredCountry) => set({ hoveredCountry }),
+  onlyUnusual: false,
+  setOnlyUnusual: (onlyUnusual) => set({ onlyUnusual }),
   setSelectedEvent: (event) => set({ 
+    ...(event ? {} : { scope: null }),
     selectedEvent: event, 
     selectedEventId: event?.global_event_id || null,
     currentAnalysis: null,
@@ -86,6 +94,7 @@ export const useStore = create<DashboardState>((set) => ({
   selectedCountry: null,
   setSelectedCountry: (countryCode) => set({ 
     selectedCountry: countryCode,
+    scope: countryCode,
     selectedEvent: null,
     selectedEventId: null,
     currentAnalysis: null
@@ -96,7 +105,7 @@ export const useStore = create<DashboardState>((set) => ({
   isAnalyzing: false,
   setIsAnalyzing: (isAnalyzing) => set({ isAnalyzing }),
   
-  dateRange: [getSevenDaysAgo(), getToday()],
+  dateRange: [getWeekStart(), getToday()],
   setDateRange: (dateRange) => set({ dateRange }),
   dateWindowReady: false,
   setDateWindowReady: (dateWindowReady) => set({ dateWindowReady }),
@@ -114,16 +123,8 @@ export const useStore = create<DashboardState>((set) => ({
   setHealthPollIntervalSeconds: (healthPollIntervalSeconds) =>
     set({ healthPollIntervalSeconds: Math.max(10, Math.min(healthPollIntervalSeconds, 300)) }),
 
-  mapMode: 'heatmap',
+  mapMode: 'clusters',
   setMapMode: (mapMode) => set({ mapMode }),
-  tickerCollapsed: false,
-  setTickerCollapsed: (tickerCollapsed) => set({ tickerCollapsed }),
-  dateSliderCollapsed: false,
-  setDateSliderCollapsed: (dateSliderCollapsed) => set({ dateSliderCollapsed }),
-  threatCardCollapsed: false,
-  setThreatCardCollapsed: (threatCardCollapsed) => set({ threatCardCollapsed }),
-  topThreats: [],
-  setTopThreats: (topThreats) => set({ topThreats }),
 
   isDarkTheme: true,
   setIsDarkTheme: (isDarkTheme) => set({ isDarkTheme }),

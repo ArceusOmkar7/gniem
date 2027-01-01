@@ -1,256 +1,280 @@
 @import "tailwindcss";
 
+/*
+ * Design tokens.
+ * Every colour in the app comes from here (map paint is the one exception, see
+ * lib/mapStyle.ts). Dark is the default; light only remaps the variables, so
+ * components never need to know which theme is active.
+ */
 @theme {
-  --font-sans: "Inter", system-ui, sans-serif;
-  --font-mono: "JetBrains Mono", monospace;
+  --font-sans: "Inter Variable", system-ui, sans-serif;
+  --font-serif: "Source Serif 4 Variable", Georgia, serif;
+  --font-mono: "JetBrains Mono Variable", ui-monospace, monospace;
 
-  --color-terminal-green: #00ff41;
-  --color-terminal-dim: #003b00;
-  --color-cyber-blue: #00f3ff;
-  --color-cyber-red: #ff003c;
-  
-  --color-surface-900: #0a0a0a;
-  --color-surface-800: #121212;
-  --color-surface-700: #1a1a1a;
-  --color-surface-600: #2a2a2a;
+  --text-xs: 0.78125rem;
+  --text-xs--line-height: 1.0625rem;
+  --text-ui: 0.8125rem;
+  --text-ui--line-height: 1.25rem;
+
+  --radius-control: 7px;
+  --radius-panel: 12px;
+
+  /* Surfaces: warm, never neutral grey */
+  --color-canvas: #1a1613;
+  --color-panel: #26201b;
+  --color-raised: #3a322b;
+  --color-hover: #30281f;
+  --color-line: #3d342c;
+  --color-line-strong: #5e5145;
+
+  /* Controls: outline, and the well and selection of a segmented switch */
+  --color-edge: #75675a;
+  --color-well: #1a1613;
+  --color-selected-ink: #0f3f38;
+  --color-selected: #cdebe2;
+
+  /* Text */
+  --color-ink: #f8f1e8;
+  --color-ink-2: #d6cabb;
+  --color-ink-3: #b3a595;
+
+  /* Brand and interaction */
+  --color-brand: #17695d;
+  --color-brand-bar: #113f39;
+  /* The summary strip: the one tinted surface on the page. */
+  --color-lead: #1b302b;
+  --color-accent: #6fcdb7;
+  --color-accent-ink: #0b2420;
+  --color-accent-soft: #21392f;
+
+  /* Fills that need more life than text of the same hue */
+  --color-conflict-fill: #e96f5f;
+  --color-elevated-fill: #e89b4c;
+
+  /* Data, one meaning each. Red, orange and yellow: threat. Plum: conflict events.
+     Green: cooperation. Sand: how much there is of anything. Teal is for controls. */
+  --color-clash: #c98bc4;
+  --color-volume: #c4ab84;
+  --color-conflict: #f5806f;
+  --color-elevated: #f0a860;
+  --color-elevated-deep: #ffc680;
+  --color-quiet: #8b7e6c;
+  --color-quiet-edge: #d2c2aa;
+  --color-caution: #e8c868;
+  --color-good: #8bcf8f;
+  --color-coop: #8dc77a;
+  --color-neutral: #a99c8d;
+  --color-violet: #dba6c8;
+
+  --shadow-pop: 0 12px 32px -8px rgb(10 6 3 / 0.7), 0 2px 6px rgb(10 6 3 / 0.4);
+
+  --ease-out: cubic-bezier(0.22, 1, 0.36, 1);
+  --animate-pop: pop 160ms var(--ease-out);
+  --animate-drawer: drawer 240ms var(--ease-out);
+  --animate-sweep: sweep 1.6s infinite linear;
+
+  @keyframes pop {
+    from { opacity: 0; transform: translateY(-4px); }
+  }
+  @keyframes drawer {
+    from { opacity: 0; transform: translateX(24px); }
+  }
+  @keyframes sweep {
+    from { transform: translateX(-100%); }
+    to { transform: translateX(400%); }
+  }
 }
-
-/* ═══════════════════════════════════════════════════════════
-   LIGHT THEME  — applied when <html data-theme="light">
-   ═══════════════════════════════════════════════════════════ */
 
 [data-theme="light"] {
-  --color-surface-900: #F1F5F9;
-  --color-surface-800: #FFFFFF;
-  --color-surface-700: #E2E8F0;
-  --color-surface-600: #CBD5E1;
-  --color-cyber-blue:  #0369A1;
-  --color-terminal-green: #15803D;
-  --color-cyber-red:   #DC2626;
+  color-scheme: light;
+
+  --color-canvas: #f5eee2;
+  --color-panel: #fffdf9;
+  --color-raised: #eee4d5;
+  --color-hover: #faf4ea;
+  --color-line: #e6dac7;
+  --color-line-strong: #cdbda5;
+
+  --color-edge: #bdab91;
+  --color-well: #f2e9db;
+  --color-selected: #0f6e61;
+  --color-selected-ink: #ffffff;
+
+  --color-ink: #2a211a;
+  --color-ink-2: #584b3f;
+  --color-ink-3: #726454;
+
+  --color-brand: #125a50;
+  --color-brand-bar: #125048;
+  --color-lead: #e3f0ea;
+  --color-accent: #0f6e61;
+  --color-accent-ink: #ffffff;
+  --color-accent-soft: #d5ebe3;
+
+  --color-conflict-fill: #d8523f;
+  --color-elevated-fill: #e5933a;
+
+  --color-clash: #8e4488;
+  --color-volume: #b0925f;
+  --color-conflict: #b73a2d;
+  --color-elevated: #a2520c;
+  --color-elevated-deep: #7a3c04;
+  --color-quiet: #cdbfa9;
+  --color-quiet-edge: #7d6c57;
+  --color-caution: #7d5c00;
+  --color-good: #2f7541;
+  --color-coop: #3f7a34;
+  --color-neutral: #9a8c7b;
+  --color-violet: #94447a;
+
+  --shadow-pop: 0 12px 32px -8px rgb(74 50 20 / 0.22), 0 2px 6px rgb(74 50 20 / 0.08);
 }
-
-/* ── Smooth theme switch ── */
-*, *::before, *::after {
-  transition-property: background-color, border-color, color, box-shadow, fill, stroke;
-  transition-duration: 250ms;
-  transition-timing-function: ease;
-}
-
-/* ── Body ── */
-[data-theme="light"] body { color: #0F172A; background-color: #F1F5F9; }
-
-/* ── ALL white/opacity text → dark navy equivalents ── */
-[data-theme="light"] .text-white             { color: #0F172A !important; }
-[data-theme="light"] [class*="text-white\/"] { color: rgba(15,23,42,0.80) !important; }
-[data-theme="light"] .text-white\/90         { color: rgba(15,23,42,0.90) !important; }
-[data-theme="light"] .text-white\/80         { color: rgba(15,23,42,0.80) !important; }
-[data-theme="light"] .text-white\/70         { color: rgba(15,23,42,0.65) !important; }
-[data-theme="light"] .text-white\/60         { color: rgba(15,23,42,0.55) !important; }
-[data-theme="light"] .text-white\/50         { color: rgba(15,23,42,0.50) !important; }
-[data-theme="light"] .text-white\/40         { color: rgba(15,23,42,0.40) !important; }
-[data-theme="light"] .text-white\/35         { color: rgba(15,23,42,0.35) !important; }
-[data-theme="light"] .text-white\/30         { color: rgba(15,23,42,0.28) !important; }
-[data-theme="light"] .text-white\/20         { color: rgba(15,23,42,0.20) !important; }
-[data-theme="light"] .text-white\/10         { color: rgba(15,23,42,0.10) !important; }
-[data-theme="light"] .text-white\/88         { color: rgba(15,23,42,0.82) !important; }
-
-/* ── KPI numbers ── */
-[data-theme="light"] .font-mono.text-3xl,
-[data-theme="light"] .font-mono.text-2xl,
-[data-theme="light"] .font-mono.text-xl     { color: #0F172A !important; }
-
-/* ── Borders white → subtle slate ── */
-[data-theme="light"] [class*="border-white"]{ border-color: rgba(15,23,42,0.10) !important; }
-
-/* ── white/opacity backgrounds → light tint ── */
-[data-theme="light"] [class*="bg-white\/"]  { background-color: rgba(15,23,42,0.04) !important; }
-[data-theme="light"] .hover\:bg-white\/10:hover { background-color: rgba(15,23,42,0.06) !important; }
-[data-theme="light"] .hover\:bg-white\/5:hover  { background-color: rgba(15,23,42,0.03) !important; }
-[data-theme="light"] .hover\:bg-white\/20:hover { background-color: rgba(15,23,42,0.10) !important; }
-
-/* ── Surface cards / glass panels ── */
-[data-theme="light"] .glass-panel {
-  background-color: rgba(255,255,255,0.90) !important;
-  border-color: rgba(15,23,42,0.08) !important;
-  box-shadow: 0 1px 8px rgba(15,23,42,0.06), 0 4px 20px rgba(15,23,42,0.04) !important;
-}
-
-/* Chart background containers */
-[data-theme="light"] [class*="bg-surface-900\/"] {
-  background-color: rgba(226,232,240,0.40) !important;
-  border-color: rgba(15,23,42,0.10) !important;
-}
-
-/* ── Header ── */
-[data-theme="light"] header {
-  background-color: #FFFFFF !important;
-  border-color: rgba(15,23,42,0.10) !important;
-  box-shadow: 0 1px 6px rgba(15,23,42,0.08) !important;
-}
-
-/* ── All surface-800 backgrounds ── */
-[data-theme="light"] [class*="bg-surface-800"] {
-  background-color: #FFFFFF !important;
-  border-color: rgba(15,23,42,0.10) !important;
-}
-
-/* ── Category / filter row ── */
-[data-theme="light"] [class*="bg-surface-800\/50"] {
-  background-color: rgba(226,232,240,0.70) !important;
-}
-
-/* ── Active category pill ── */
-[data-theme="light"] .bg-cyber-blue\/20 { background-color: rgba(3,105,161,0.12) !important; }
-
-/* ── Inactive category / hover states ── */
-[data-theme="light"] .hover\:bg-white\/5:hover { background-color: rgba(15,23,42,0.04) !important; }
-
-/* ── Threat bar backgrounds ── */
-[data-theme="light"] [class*="bg-surface-700"],
-[data-theme="light"] [class*="bg-surface-600"] {
-  background-color: #E2E8F0 !important;
-}
-
-/* ── Intelligence panel sidebar ── */
-[data-theme="light"] [class*="bg-surface-800"][class*="border-l"] {
-  background-color: #FFFFFF !important;
-}
-
-/* ── System drawer ── */
-[data-theme="light"] [class*="bg-surface-800"][class*="border-l"] {
-  background-color: #FFFFFF !important;
-}
-
-/* ── Ticker bar (keep it dark as accent strip) ── */
-[data-theme="light"] [class*="bg-black"] { background-color: #0F172A !important; }
-
-/* ── Scrollbar ── */
-[data-theme="light"] ::-webkit-scrollbar-track { background: #E2E8F0; }
-[data-theme="light"] ::-webkit-scrollbar-thumb { background: rgba(15,23,42,0.18); }
-[data-theme="light"] ::-webkit-scrollbar-thumb:hover { background: rgba(15,23,42,0.30); }
-
-/* ── Labels & accents ── */
-[data-theme="light"] .data-ink   { color: #0369A1 !important; }
-[data-theme="light"] .glowing-text { text-shadow: 0 0 12px rgba(3,105,161,0.30) !important; }
-
-/* ── Hover glow effects → softer in light mode ── */
-[data-theme="light"] .hover\:shadow-\[0_0_30px_rgba\(0\,243\,255\,0\.15\)\]:hover {
-  box-shadow: 0 4px 24px rgba(3,105,161,0.18) !important;
-}
-[data-theme="light"] [class*="shadow-\[0_0_"]:not([class*="text-shadow"]) {
-  box-shadow: 0 2px 12px rgba(15,23,42,0.08) !important;
-}
-
-/* ── Map launch card world map opacity tweak ── */
-[data-theme="light"] [class*="opacity-10"] { opacity: 0.12 !important; }
-[data-theme="light"] .map-launch-card:hover [class*="opacity-20"] { opacity: 0.22 !important; }
-
-
-/* ═══════════════════════════════════════════════════════════ */
-
 
 @layer base {
+  :root { color-scheme: dark; }
+
   body {
-    @apply bg-surface-900 font-sans antialiased m-0 overflow-hidden;
-    color: white;
+    @apply m-0 overflow-hidden bg-canvas font-sans text-sm text-ink antialiased;
   }
 
-  code {
-    @apply font-mono;
+  button:not(:disabled), select:not(:disabled), summary { cursor: pointer; }
+
+  :focus-visible {
+    outline: 2px solid var(--color-accent);
+    outline-offset: 2px;
+  }
+
+  ::selection { background: color-mix(in oklab, var(--color-accent) 35%, transparent); }
+
+  * {
+    scrollbar-width: thin;
+    scrollbar-color: var(--color-line-strong) transparent;
   }
 }
 
-/* Custom GNIEM Aesthetics */
-@utility panel-border {
-  border: 1px solid rgba(255,255,255,0.1);
+/* The top bar carries the brand in both themes. Its controls take light-on-teal
+   tokens; the menus they open do not, so they match the page below. */
+.on-brand {
+  --color-panel: #125048;
+  --color-line: #1f6a60;
+  --color-edge: #4c8f85;
+  --color-well: #0c3d37;
+  --color-selected: #fffdf9;
+  --color-selected-ink: #10473f;
+  --color-raised: #1d655b;
+  --color-ink: #ffffff;
+  --color-ink-2: #dff1ec;
+  --color-ink-3: #bfded7;
+  --color-accent: #a6eadb;
+  --color-good: #a9ecab;
+  --color-conflict: #ffb9ab;
+}
+[data-theme="dark"] .on-brand {
+  --color-panel: #113f39;
+  --color-line: #1b564e;
+  --color-edge: #3d7a71;
+  --color-well: #0b2f2a;
+  --color-selected: #d9f2ea;
 }
 
-[data-theme="light"] .panel-border,
-[data-theme="light"] [class*="border-white"] {
-  border-color: rgba(15,23,42,0.1) !important;
+/* A quiet, bordered surface. Panels never nest. */
+@utility panel {
+  @apply rounded-panel border border-line bg-panel;
 }
 
-@utility data-ink {
-  @apply text-cyber-blue font-mono uppercase tracking-widest text-[10px];
+/* The one button/control shape used for everything that is not a text link. */
+@utility control {
+  @apply inline-flex h-8 shrink-0 items-center gap-2 whitespace-nowrap rounded-control border border-edge bg-panel px-3 pointer-coarse:h-11 text-ui font-medium text-ink-2 transition-colors duration-150;
+  &:hover:not(:disabled) { @apply border-ink-3 text-ink; }
+  &[aria-expanded="true"] { @apply border-accent text-ink; }
+  &:disabled { @apply cursor-not-allowed opacity-50; }
 }
 
-@utility glass-panel {
-  @apply bg-surface-800/80 backdrop-blur-md;
-  border: 1px solid rgba(255,255,255,0.1);
+@utility icon-button {
+  @apply inline-flex size-8 pointer-coarse:size-11 shrink-0 items-center justify-center rounded-control text-ink-3 transition-colors duration-150 hover:bg-raised hover:text-ink;
 }
 
-@utility glowing-text {
-  text-shadow: 0 0 10px rgba(0, 243, 255, 0.5);
+/* Selectable list rows. The selected one gets a tint and a full outline. */
+@utility row {
+  @apply rounded-control transition-colors duration-150 hover:bg-hover;
+  &[aria-pressed="true"],
+  &[data-selected="true"] {
+    @apply bg-accent-soft;
+    box-shadow: inset 0 0 0 1px color-mix(in oklab, var(--color-accent) 45%, transparent);
+  }
 }
 
-@keyframes progress {
-  0% { transform: translateX(-100%); }
-  100% { transform: translateX(400%); }
+@utility skeleton {
+  @apply animate-pulse rounded-control bg-raised;
 }
 
-::-webkit-scrollbar {
-  width: 4px;
-}
-
-::-webkit-scrollbar-track {
-  background: #0a0a0a;
-}
-
-::-webkit-scrollbar-thumb {
-  background: rgba(255,255,255,0.1);
-}
-
-/* Dual-range slider fix:
-   The track of each input gets pointer-events: none so it doesn't
-   intercept interactions meant for the other input's thumb.
-   Only the thumb pseudo-element gets pointer-events: all so it
-   remains fully draggable. z-index is managed in the component. */
-.slider-thumb {
+/* Date range: two overlaid inputs. The track ignores the pointer so that each
+   thumb stays draggable; stacking order is managed in the component. */
+.range-thumb {
+  pointer-events: none;
   touch-action: none;
-  /* Disable pointer events on the whole input (track area).  */
-  pointer-events: none;
 }
-
-.slider-thumb::-webkit-slider-runnable-track {
-  height: 0;
-  background: transparent;
-}
-
-.slider-thumb::-webkit-slider-thumb {
-  -webkit-appearance: none;
+.range-thumb::-webkit-slider-runnable-track { height: 0; background: transparent; }
+.range-thumb::-moz-range-track { height: 0; background: transparent; }
+.range-thumb::-webkit-slider-thumb {
   appearance: none;
-  width: 16px;
-  height: 16px;
+  width: 20px;
+  height: 20px;
+  margin-top: -10px;
   border-radius: 999px;
-  border: 1px solid rgba(0, 243, 255, 0.95);
-  background: #0a0a0a;
-  box-shadow: 0 0 0 2px rgba(0, 243, 255, 0.2), 0 0 14px rgba(0, 243, 255, 0.55);
-  margin-top: -8px;
-  cursor: ew-resize;
-  /* Re-enable pointer events on the thumb itself. */
-  pointer-events: all;
-}
-
-.slider-thumb::-moz-range-track {
-  height: 0;
-  background: transparent;
-}
-
-.slider-thumb::-moz-range-thumb {
-  width: 16px;
-  height: 16px;
-  border-radius: 999px;
-  border: 1px solid rgba(0, 243, 255, 0.95);
-  background: #0a0a0a;
-  box-shadow: 0 0 0 2px rgba(0, 243, 255, 0.2), 0 0 14px rgba(0, 243, 255, 0.55);
+  border: 2px solid var(--color-accent);
+  background: var(--color-panel);
   cursor: ew-resize;
   pointer-events: all;
 }
+.range-thumb::-moz-range-thumb {
+  box-sizing: border-box;
+  width: 18px;
+  height: 18px;
+  border-radius: 999px;
+  border: 2px solid var(--color-accent);
+  background: var(--color-panel);
+  cursor: ew-resize;
+  pointer-events: all;
+}
+.range-thumb:disabled { opacity: 0.4; }
 
-.slider-thumb:disabled::-webkit-slider-thumb,
-.slider-thumb:disabled::-moz-range-thumb {
-  opacity: 0.35;
-  box-shadow: none;
-  cursor: not-allowed;
-  pointer-events: none;
+/* Mapbox chrome, brought in line with the panels around it. */
+.mapboxgl-map { font: inherit; }
+.mapboxgl-ctrl-top-right .mapboxgl-ctrl { margin: 12px 12px 0 0; }
+.mapboxgl-ctrl-bottom-right .mapboxgl-ctrl-group { margin: 0 20px 12px 0; }
+.mapboxgl-ctrl-bottom-right .mapboxgl-ctrl-logo { margin: 0 12px 0 0; }
+.mapboxgl-ctrl-group {
+  background: var(--color-panel) !important;
+  border: 1px solid var(--color-line);
+  border-radius: var(--radius-control) !important;
+  box-shadow: none !important;
+  overflow: hidden;
+}
+.mapboxgl-ctrl-group button + button { border-top-color: var(--color-line) !important; }
+.mapboxgl-ctrl-group button:hover { background-color: var(--color-raised) !important; }
+/* Phones pinch to zoom. */
+@media (max-width: 40rem) {
+  .mapboxgl-ctrl-top-right .mapboxgl-ctrl-group { display: none; }
+}
+@media (pointer: coarse) {
+  .mapboxgl-ctrl-group button { width: 44px !important; height: 44px !important; }
+}
+[data-theme="dark"] .mapboxgl-ctrl-group .mapboxgl-ctrl-icon { filter: invert(0.75); }
+.mapboxgl-ctrl.mapboxgl-ctrl-attrib {
+  background: color-mix(in oklab, var(--color-panel) 80%, transparent) !important;
+  color: var(--color-ink-3);
+  font-size: 11px;
+  border-top-left-radius: var(--radius-control);
+}
+.mapboxgl-ctrl.mapboxgl-ctrl-attrib a { color: inherit; }
+.mapboxgl-ctrl-attrib.mapboxgl-compact { border-radius: 12px; }
+[data-theme="dark"] .mapboxgl-ctrl-attrib-button { filter: invert(0.75); background-color: transparent !important; }
+
+@media (prefers-reduced-motion: reduce) {
+  *, *::before, *::after {
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.01ms !important;
+  }
 }

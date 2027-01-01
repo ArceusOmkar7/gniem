@@ -1,71 +1,141 @@
-import React from 'react';
-import { useStore } from '../../store/useStore';
+import type { ReactNode } from 'react';
 
-export const MapLegend: React.FC = () => {
-  const { mapMode } = useStore();
-  const isHeatmap = mapMode === 'heatmap';
+import { COUNTRY_MAX_ZOOM, countryRadius, mapPalette, rampGradient, volumeRadius } from '../../lib/mapStyle';
+import { useDateWindow } from '../../hooks/useDateWindow';
+import { useStore } from '../../store/useStore';
+import { UnusualMark } from '../ui/UnusualTag';
+
+const Swatch = ({ color, diameter }: { color: string; diameter: number }) => (
+  <span className="block shrink-0 rounded-full" style={{ width: diameter, height: diameter, background: color }} />
+);
+
+/** Countries below 51: muted, so they never compete with the ones above. */
+const QuietSwatch = () => <span className="block size-2.5 rounded-full border-[1.5px] border-quiet-edge bg-quiet" />;
+/** Hollow, so the scale can't be mistaken for a marker. */
+const SizeSwatch = ({ diameter }: { diameter: number }) => (
+  <span className="block shrink-0 rounded-full border border-ink-3" style={{ width: diameter, height: diameter }} />
+);
+
+const SIZES = [2500, 500];
+
+/** One key for country bubbles, on both maps. Narrow enough to sit over open ocean. */
+export const CountryKey = ({ zoom, className = '' }: { zoom: number; className?: string }) => {
+  const { isDarkTheme } = useStore();
+  const { isCurrent } = useDateWindow();
+  const palette = mapPalette(isDarkTheme);
+  const range = (text: string) => <span className="ml-auto pl-2 text-ink-3 tabular-nums">{text}</span>;
+  return (
+    <ul className={`flex min-w-34 flex-col gap-1.5 rounded-control border border-line bg-panel px-2.5 py-2 ${className}`}>
+      <Key mark={<span className="rounded-full ring-2 ring-ink"><Swatch color={palette.conflict} diameter={9} /></span>}>Critical {range('71+')}</Key>
+      <Key mark={<span className="rounded-full ring-1 ring-ink"><Swatch color={palette.elevated} diameter={9} /></span>}>Elevated {range('51+')}</Key>
+      <Key mark={<QuietSwatch />}>Lower</Key>
+      {isCurrent && <Key mark={<UnusualMark />}>Unusual</Key>}
+      <li className="mt-0.5 flex items-center gap-2.5 border-t border-line pt-2 text-xs whitespace-nowrap text-ink-3 tabular-nums">
+        {/* Nested, like the scale on a printed map. */}
+        <span className="relative shrink-0" style={{ width: countryRadius(SIZES[0], zoom) * 2, height: countryRadius(SIZES[0], zoom) * 2 }}>
+          {SIZES.map((size) => (
+            <span key={size} className="absolute bottom-0 left-1/2 -translate-x-1/2">
+              <SizeSwatch diameter={countryRadius(size, zoom) * 2} />
+            </span>
+          ))}
+        </span>
+        <span>
+          {SIZES.map((size) => size.toLocaleString()).reverse().join(' and ')}
+          <br />
+          events
+        </span>
+      </li>
+    </ul>
+  );
+};
+
+/** The same key as one line, for under the small map on a phone. */
+export const CountryKeyLine = ({ className = '' }: { className?: string }) => {
+  const palette = mapPalette(useStore().isDarkTheme);
+  const { isCurrent } = useDateWindow();
+  return (
+    <ul className={`flex items-center justify-between px-4 ${className}`}>
+      <Key mark={<span className="rounded-full ring-2 ring-ink"><Swatch color={palette.conflict} diameter={9} /></span>}>Critical</Key>
+      <Key mark={<span className="rounded-full ring-1 ring-ink"><Swatch color={palette.elevated} diameter={9} /></span>}>Elevated</Key>
+      <Key mark={<QuietSwatch />}>Lower</Key>
+      {isCurrent && <Key mark={<UnusualMark />}>Unusual</Key>}
+    </ul>
+  );
+};
+
+const Sizes = ({ sizes, radius, color }: { sizes: number[]; radius: (n: number) => number; color: string }) => (
+  <div className="mt-3 flex items-end justify-between px-1 max-sm:hidden">
+    {sizes.map((size) => (
+      <span key={size} className="flex flex-col items-center gap-1.5 text-xs text-ink-3 tabular-nums">
+        <Swatch color={color} diameter={radius(size) * 2} />
+        {size.toLocaleString()}
+      </span>
+    ))}
+  </div>
+);
+
+const Key = ({ mark, children }: { mark: ReactNode; children: ReactNode }) => (
+  <li className="flex items-center gap-1.5 text-xs text-ink-2">
+    <span className="flex w-4 shrink-0 justify-center">{mark}</span>
+    {children}
+  </li>
+);
+
+const Keys = ({ children }: { children: ReactNode }) => (
+  <ul className="mt-3 flex flex-col gap-2 border-t border-line pt-3 max-sm:mt-2 max-sm:gap-1.5 max-sm:pt-2">{children}</ul>
+);
+
+/** Always describes what is on screen: countries, areas, single events or density. */
+export const MapLegend = ({ zoom, isAggregated }: { zoom: number; isAggregated: boolean }) => {
+  const { mapMode, isDarkTheme } = useStore();
+  const palette = mapPalette(isDarkTheme);
+
+  const content = !isAggregated ? (
+    <>
+      <h2 className="text-ui font-medium text-ink">Goldstein score</h2>
+      <ul className="mt-2.5 flex flex-col gap-2 text-xs">
+        {[
+          { label: 'Conflict', note: 'below −2', color: palette.clash },
+          { label: 'Neutral', note: '−2 to 2', color: palette.neutral },
+          { label: 'Cooperative', note: 'above 2', color: palette.coop },
+        ].map((entry) => (
+          <li key={entry.label} className="flex items-center gap-2.5">
+            <span className="size-2.5 rounded-full" style={{ background: entry.color }} />
+            <span className="text-ink-2">{entry.label}</span>
+            <span className="ml-auto text-ink-3 tabular-nums">{entry.note}</span>
+          </li>
+        ))}
+      </ul>
+    </>
+  ) : null;
+
+  if (isAggregated && mapMode === 'heatmap') {
+    return (
+      <p className="absolute bottom-4 left-4 z-10 flex min-h-8 items-center gap-x-4 rounded-control border border-line bg-panel px-3 text-xs text-ink max-sm:flex-col max-sm:items-start max-sm:gap-y-1.5 max-sm:py-2.5">
+        Events per area
+        <span className="flex items-center gap-2 text-ink-3">
+          Low
+          <span className="h-2 w-28 rounded-full" style={{ background: rampGradient(isDarkTheme) }} />
+          High
+        </span>
+      </p>
+    );
+  }
+  if (isAggregated && zoom < COUNTRY_MAX_ZOOM) return <CountryKey zoom={zoom} className="absolute bottom-4 left-4 z-10" />;
+
+  const detail = content ?? (
+    <>
+      <h2 className="text-ui font-medium text-ink">Events per area</h2>
+      <Sizes sizes={[10, 100, 1000]} radius={volumeRadius} color={palette.volume} />
+      <Keys>
+        <Key mark={<span className="size-2 rounded-full" style={{ background: palette.ink }} />}>
+          Event, over 10 mentions
+        </Key>
+      </Keys>
+    </>
+  );
 
   return (
-    <div className="absolute top-6 right-6 z-10 w-[min(340px,calc(100vw-3rem))] glass-panel px-4 py-3.5 rounded shadow-xl border-cyber-blue/30 animate-in fade-in duration-300">
-      <div className="flex items-center justify-between gap-3 mb-3">
-        <div className="font-mono text-[10px] font-bold uppercase tracking-widest text-cyber-blue">
-          {isHeatmap ? 'Heatmap Density' : 'Signal Clusters'}
-        </div>
-        <div className="h-px flex-1 bg-white/10" />
-      </div>
-
-      {isHeatmap ? (
-        <div className="flex flex-col gap-2">
-          {/* Gradient bar representing the exact paint colors */}
-          <div 
-            className="h-2.5 w-full rounded border border-white/5 shadow-inner"
-            style={{
-              background: 'linear-gradient(to right, rgba(0, 243, 255, 0.2), rgba(0, 255, 65, 0.5), rgba(255, 210, 0, 0.7), rgba(255, 110, 0, 0.8), rgba(255, 0, 60, 0.95))'
-            }}
-          />
-          <div className="flex justify-between font-mono text-[9px] uppercase tracking-wide text-white/50">
-            <span>Low Activity</span>
-            <span>Active Peak</span>
-          </div>
-          <p className="text-[9px] text-white/35 font-mono uppercase mt-0.5 leading-normal">
-            Volume density based on geocoded real-time event concentrations.
-          </p>
-        </div>
-      ) : (
-        <div className="grid grid-cols-2 gap-x-3 gap-y-2">
-          <div className="flex items-center gap-2 min-w-0">
-            <div className="w-3 h-3 rounded-full shrink-0" style={{ backgroundColor: '#ff003c' }} />
-            <div className="min-w-0">
-              <div className="text-white/90 text-[11px] font-semibold leading-none truncate">Conflict</div>
-              <div className="text-white/45 text-[10px] mt-1 truncate">Goldstein &lt; -2</div>
-            </div>
-          </div>
-
-          <div className="flex items-center gap-2 min-w-0">
-            <div className="w-3 h-3 rounded-full shrink-0" style={{ backgroundColor: '#00ff41' }} />
-            <div className="min-w-0">
-              <div className="text-white/90 text-[11px] font-semibold leading-none truncate">Cooperative</div>
-              <div className="text-white/45 text-[10px] mt-1 truncate">Goldstein &gt; 2</div>
-            </div>
-          </div>
-
-          <div className="flex items-center gap-2 min-w-0">
-            <div className="w-3 h-3 rounded-full shrink-0" style={{ backgroundColor: '#00f3ff' }} />
-            <div className="min-w-0">
-              <div className="text-white/90 text-[11px] font-semibold leading-none truncate">Neutral</div>
-              <div className="text-white/45 text-[10px] mt-1 truncate">Goldstein -2 to 2</div>
-            </div>
-          </div>
-
-          <div className="flex items-center gap-2 min-w-0">
-            <div className="text-base leading-none shrink-0" style={{ color: 'silver' }}>★</div>
-            <div className="min-w-0">
-              <div className="text-white/90 text-[11px] font-semibold leading-none truncate">Popular</div>
-              <div className="text-white/45 text-[10px] mt-1 truncate">Mentions &gt; 10</div>
-            </div>
-          </div>
-        </div>
-      )}
-    </div>
+    <div className="absolute bottom-4 left-4 z-10 w-56 rounded-panel border border-line bg-panel px-4 py-3.5 max-sm:w-auto max-sm:px-3 max-sm:py-2.5">{detail}</div>
   );
 };

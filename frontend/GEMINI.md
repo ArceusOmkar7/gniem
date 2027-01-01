@@ -14,11 +14,14 @@
 
 ## Critical Rules
 - **Label Mapping:** Always use `lib/gdelt-lookups.ts` for CAMEO codes, QuadClass, and actor types. NEVER hardcode labels in components.
-- **Color System:**
-  - Teal: Cooperative events.
-  - Amber: Neutral-negative events.
-  - Red: Conflict/Threat events.
-  - Green: Improvement/Positive trends.
+- **Color System:** use the tokens in `src/index.css`; map paint is mirrored in `src/lib/mapStyle.ts`.
+  - Red (`conflict`), orange (`elevated`), yellow (`caution`): threat level and failures only.
+  - Plum (`clash`): conflict events. Green (`coop`): cooperative events.
+  - Sand (`volume`): amounts of anything, in bars and lines. The heatmap uses the brand teal, so density never looks like threat.
+  - Teal (`accent`): controls, links and selection, never chart data.
+  - Event kinds also have a shape (`KindMark`): diamond for conflict, square for neutral, circle for cooperative.
+- **Layout:** the page is one workspace of panes split by hairlines, not cards. The country table sits on the right; an open country or event takes its place, so nothing else moves.
+- **Scope:** opening a country sets `scope` in the store. Lists and charts read it through `useScopedGeo()`; the map and the country table do not.
 - **Threat Level Thresholds:**
   - 0-30: LOW (Green)
   - 31-50: MODERATE (Amber)

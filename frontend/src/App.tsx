@@ -1,75 +1,73 @@
-import { useEffect, useRef, useState } from 'react';
-import { GlobalEventMap } from './components/map/GlobalEventMap';
-import { MinimalEventMap } from './components/map/MinimalEventMap';
-import { IntelligencePanel } from './components/tables/IntelligencePanel';
-import { SystemControlPanel } from './components/tables/SystemControlPanel';
-import { GlobalStatsTicker } from './components/ambient/GlobalStatsTicker';
-import { TopThreatCard } from './components/ambient/TopThreatCard';
-import { SpikeAlertsCard } from './components/ambient/SpikeAlertsCard';
-import { TrendingNewsFeed } from './components/tables/TrendingNewsFeed';
+import { useEffect, useMemo, useRef, useState } from 'react';
+import { useQuery } from '@tanstack/react-query';
+import { Calendar, ChevronDown, ListFilter, Moon, Settings, Sun, X } from 'lucide-react';
+
 import { DateRangeSlider } from './components/ambient/DateRangeSlider';
 import { EventTrendChart } from './components/ambient/EventTrendChart';
-import { PeopleMentionsChart } from './components/ambient/PeopleMentionsChart';
-import { SourceMentionsChart } from './components/ambient/SourceMentionsChart';
-import { SentimentDonutChart } from './components/ambient/SentimentDonutChart';
 import { GeoFilterBar } from './components/ambient/GeoFilterBar';
 import { LiveNewsWall } from './components/ambient/LiveNewsWall';
 import { SearchableDropdown, type DropdownOption } from './components/ambient/SearchableDropdown';
-import { useStore } from './store/useStore';
+import { SentimentPanel } from './components/ambient/SentimentPanel';
+import { TopEntitiesPanel } from './components/ambient/TopEntitiesPanel';
+import { TopSourcesPanel } from './components/ambient/TopSourcesPanel';
+import { GlobalEventMap } from './components/map/GlobalEventMap';
+import { CountryKeyLine } from './components/map/MapLegend';
+import { MinimalEventMap } from './components/map/MinimalEventMap';
+import { IntelligencePanel } from './components/tables/IntelligencePanel';
+import { SystemControlPanel } from './components/tables/SystemControlPanel';
+import { TrendingNewsFeed } from './components/tables/TrendingNewsFeed';
+import { Logo } from './components/ui/Logo';
+import { Segmented } from './components/ui/Segmented';
+import { CountryTable } from './components/workspace/CountryTable';
+import { CoverageLead } from './components/workspace/CoverageLead';
+import { Headline } from './components/workspace/Headline';
+import { Timeline } from './components/workspace/Timeline';
+import { useDismiss } from './hooks/useDismiss';
+import { formatAgo, formatRange } from './lib/format';
+import { toIsoDay } from './lib/dateWindow';
+import { CATEGORY_ROOT_CODES } from './lib/gdelt-lookups';
 import { apiService } from './services/api';
-import { useQuery } from '@tanstack/react-query';
-import { Globe, Calendar, Terminal, Database, Activity, Layers, Map as MapIcon, ArrowLeft, X, Sun, Moon, Maximize2 } from 'lucide-react';
+import { useStore } from './store/useStore';
 
-function formatDistanceToNow(dateStr: string | null): string {
-  if (!dateStr) return 'NEVER';
-  const lastUpdate = new Date(dateStr);
-  const diffMs = new Date().getTime() - lastUpdate.getTime();
-  const diffMin = Math.floor(diffMs / 60000);
-  if (diffMin < 1) return 'JUST NOW';
-  if (diffMin < 60) return `${diffMin} MIN AGO`;
-  const diffHours = Math.floor(diffMin / 60);
-  if (diffHours < 24) return `${diffHours} HR AGO`;
-  return `${Math.floor(diffHours / 24)} DAYS AGO`;
-}
+type View = 'overview' | 'map' | 'coverage';
+const VIEWS: { value: View; label: string }[] = [
+  { value: 'overview', label: 'Overview' },
+  { value: 'map', label: 'Map' },
+  { value: 'coverage', label: 'Coverage' },
+];
 
-function toIsoDateLocal(d: Date): string {
-  const year = d.getFullYear();
-  const month = String(d.getMonth() + 1).padStart(2, '0');
-  const day = String(d.getDate()).padStart(2, '0');
-  return `${year}-${month}-${day}`;
-}
-
-const CATEGORIES = ['ALL', 'CONFLICT', 'DIPLOMACY', 'COOPERATION', 'PRESSURE', 'POPULAR'];
-
-const CATEGORY_TO_ROOT_CODES: Record<string, string[] | null> = {
-  ALL: null,
-  CONFLICT: ['18', '19', '20'],
-  DIPLOMACY: ['01', '02', '03'],
-  COOPERATION: ['04', '05', '06', '07', '08'],
-  PRESSURE: ['09', '10', '11', '12', '13'],
-};
+const CATEGORIES: DropdownOption[] = [
+  { value: 'ALL', label: 'All' },
+  { value: 'CONFLICT', label: 'Conflict' },
+  { value: 'DIPLOMACY', label: 'Diplomacy' },
+  { value: 'COOPERATION', label: 'Cooperation' },
+  { value: 'PRESSURE', label: 'Pressure' },
+  { value: 'POPULAR', label: 'Popular news' },
+];
 
 const THEME_CATEGORIES = [
-  { key: 'POLITICS', label: 'POLITICS' },
-  { key: 'ECONOMY', label: 'ECONOMY' },
-  { key: 'HEALTH', label: 'HEALTH' },
-  { key: 'ENVIRONMENT', label: 'ENVIRONMENT' },
-  { key: 'TECHNOLOGY', label: 'TECHNOLOGY' },
-  { key: 'ENERGY', label: 'ENERGY' },
-  { key: 'HUMAN_RIGHTS', label: 'HUMAN RIGHTS' },
+  { key: 'POLITICS', label: 'Politics' },
+  { key: 'ECONOMY', label: 'Economy' },
+  { key: 'HEALTH', label: 'Health' },
+  { key: 'ENVIRONMENT', label: 'Environment' },
+  { key: 'TECHNOLOGY', label: 'Technology' },
+  { key: 'ENERGY', label: 'Energy' },
+  { key: 'HUMAN_RIGHTS', label: 'Human rights' },
 ];
 
 function App() {
   const {
     dateRange,
-    mapMode,
-    setMapMode,
     setDateRange,
-    dateWindowReady,
     setDateWindowReady,
-    eventRootCodes,
     setEventRootCodes,
     geoFilter,
+    setGeoFilter,
+    scope,
+    onlyUnusual,
+    setOnlyUnusual,
+    selectedCountry,
+    setSelectedEvent,
     isDarkTheme,
     setIsDarkTheme,
   } = useStore();
@@ -78,24 +76,22 @@ function App() {
   useEffect(() => {
     document.documentElement.setAttribute('data-theme', isDarkTheme ? 'dark' : 'light');
   }, [isDarkTheme]);
-  const [viewMode, setViewMode] = useState<'dashboard' | 'map'>('dashboard');
+  const [viewMode, setViewMode] = useState<View>('overview');
   const [activeCategory, setActiveCategory] = useState('ALL');
   const [activeThemeCategory, setActiveThemeCategory] = useState<string | null>(null);
   const [showDateSlider, setShowDateSlider] = useState(false);
   const [showSystemPanel, setShowSystemPanel] = useState(false);
+  const [showMobileFilters, setShowMobileFilters] = useState(false);
   const hasAlignedDateWindow = useRef(false);
+  const datePopoverRef = useRef<HTMLDivElement>(null);
+  const systemPanelRef = useRef<HTMLDivElement>(null);
+  useDismiss(datePopoverRef, showDateSlider, () => setShowDateSlider(false));
+  useDismiss(systemPanelRef, showSystemPanel, () => setShowSystemPanel(false));
 
   const healthQuery = useQuery({
     queryKey: ['health'],
     queryFn: apiService.getHealth,
     refetchInterval: 60000,
-  });
-
-  const pulseQuery = useQuery({
-    queryKey: ['global-pulse', dateRange[0], dateRange[1], eventRootCodes, geoFilter, activeThemeCategory],
-    queryFn: () => apiService.getGlobalPulse(dateRange[0], dateRange[1], eventRootCodes, geoFilter, activeThemeCategory),
-    refetchInterval: 60000,
-    enabled: dateWindowReady,
   });
 
   const themeCategoriesQuery = useQuery({
@@ -141,8 +137,8 @@ function App() {
     if (currentEnd > hotTierEnd) {
       const alignedEnd = hotTierEnd;
       const alignedStart = new Date(alignedEnd);
-      alignedStart.setDate(alignedEnd.getDate() - 7);
-      setDateRange([toIsoDateLocal(alignedStart), toIsoDateLocal(alignedEnd)]);
+      alignedStart.setDate(alignedEnd.getDate() - 6);
+      setDateRange([toIsoDay(alignedStart), toIsoDay(alignedEnd)]);
     }
 
     hasAlignedDateWindow.current = true;
@@ -156,357 +152,227 @@ function App() {
     setDateWindowReady,
   ]);
 
-  return (
-    <div className="flex flex-col h-screen w-screen bg-surface-900 overflow-hidden" style={{ color: isDarkTheme ? 'white' : '#0F172A' }}>
+  const themeOptions = useMemo<DropdownOption[]>(() => {
+    const counts = themeCategoriesQuery.data?.data ?? {};
+    return [
+      { value: null, label: 'All themes' },
+      ...THEME_CATEGORIES.map((theme) => ({ value: theme.key, label: theme.label, count: counts[theme.key] })),
+    ];
+  }, [themeCategoriesQuery.data]);
 
-      {/* ── Header ── */}
-      <header className="h-14 border-b border-white/10 flex items-center justify-between px-6 bg-surface-800 z-50 shrink-0">
-        <div className="flex items-center gap-4">
-          <div className="w-8 h-8 bg-cyber-blue flex items-center justify-center rounded-sm shadow-[0_0_15px_rgba(0,243,255,0.4)]">
-            <Globe size={18} className="text-surface-900" />
-          </div>
-          <div>
-            <h1 className="text-sm font-bold font-mono tracking-tighter glowing-text">
-              GNIEM
-            </h1>
-            <div className="flex items-center gap-2 mt-0.5">
-              <span className={`w-1.5 h-1.5 ${healthQuery.isSuccess ? 'bg-terminal-green animate-pulse' : 'bg-cyber-red'} rounded-full`} />
-              <span className="data-ink uppercase">
-                LAST SYNC: {formatDistanceToNow(healthQuery.data?.hot_tier.last_updated_at || null)}
-              </span>
-            </div>
-          </div>
+  const selectCategory = (value: string | null) => {
+    const next = value ?? 'ALL';
+    setActiveCategory(next);
+    setEventRootCodes(CATEGORY_ROOT_CODES[next] ?? null);
+    // "Popular news" is served as a theme, so it borrows the theme slot.
+    if (next === 'POPULAR') setActiveThemeCategory('POPULAR_NEWS');
+    else if (activeThemeCategory === 'POPULAR_NEWS') setActiveThemeCategory(null);
+  };
+
+  const activeFilterCount = [
+    activeCategory !== 'ALL',
+    activeThemeCategory !== null && activeCategory !== 'POPULAR',
+    geoFilter.countryCode ?? scope,
+    geoFilter.stateName,
+    geoFilter.cityName,
+    onlyUnusual,
+  ].filter(Boolean).length;
+  const isFiltered = activeFilterCount > 0;
+  const clearFilters = () => {
+    setActiveCategory('ALL');
+    setEventRootCodes(null);
+    setActiveThemeCategory(null);
+    setGeoFilter({ countryCode: null, stateName: null, cityName: null });
+    if (scope) setSelectedEvent(null);
+    setOnlyUnusual(false);
+  };
+
+  const categoryLabel = CATEGORIES.find((category) => category.value === activeCategory)?.label ?? 'All';
+  const lastSync = healthQuery.data?.hot_tier.last_updated_at;
+
+  return (
+    <div className="flex h-dvh w-screen flex-col overflow-hidden bg-canvas text-ink">
+      <header className="relative z-50 flex shrink-0 flex-wrap items-center gap-x-3 gap-y-2 bg-brand-bar px-4 py-2 sm:px-5">
+        <div className="on-brand flex items-center gap-2 text-ink">
+          <Logo className="size-6.5" />
+          <h1 className="mr-1 text-base font-semibold tracking-[-0.01em] max-[430px]:sr-only">GNIEM</h1>
         </div>
 
-        <div className="flex items-center gap-3">
-          {/* Date range picker */}
-          <div className="relative">
-            <button
-              onClick={() => setShowDateSlider(!showDateSlider)}
-              className={`flex items-center gap-2 px-3 py-1.5 bg-surface-900 border ${showDateSlider ? 'border-cyber-blue' : 'border-white/10 hover:border-white/30'} rounded transition-colors`}
+        <Segmented label="View" value={viewMode} onChange={setViewMode} options={VIEWS} className="on-brand" />
+
+        <span className="on-brand h-5 w-px bg-edge max-xl:hidden" />
+        <div className="relative shrink-0 max-sm:order-1" ref={datePopoverRef}>
+          <button
+            type="button"
+            onClick={() => setShowDateSlider((open) => !open)}
+            aria-expanded={showDateSlider}
+            aria-haspopup="dialog"
+            className="on-brand control"
+          >
+            <Calendar size={14} className="text-ink-3" />
+            <span className="text-ink tabular-nums">{formatRange(dateRange[0], dateRange[1])}</span>
+            <ChevronDown size={14} className="-mr-1 text-ink-3" />
+          </button>
+          {showDateSlider && (
+            <div
+              role="dialog"
+              aria-label="Date range"
+              className="absolute top-full left-0 z-50 mt-1.5 w-[min(26rem,calc(100vw-2rem))] animate-pop rounded-panel border border-line-strong bg-panel shadow-pop"
             >
-              <Calendar size={14} className={showDateSlider ? 'text-cyber-blue' : 'text-white/70'} />
-              <span className={`text-[10px] font-mono uppercase tracking-widest ${showDateSlider ? 'text-cyber-blue' : 'text-white/70'}`}>
-                {dateRange[0] === dateRange[1] ? dateRange[0] : `${dateRange[0]} — ${dateRange[1]}`}
-              </span>
-            </button>
-            {showDateSlider && (
-              <div className="absolute top-12 right-0 w-[500px] z-50 animate-in slide-in-from-top-2 fade-in duration-200">
-                <DateRangeSlider />
-              </div>
-            )}
-          </div>
-
-          {/* System / Runtime Controls button */}
-          <button
-            onClick={() => setShowSystemPanel(true)}
-            className={`flex items-center gap-2 px-3 py-1.5 bg-surface-900 border border-white/10 hover:border-terminal-green/50 rounded transition-colors group`}
-            title="Runtime Controls & System Health"
-          >
-            <Terminal size={14} className="text-white/50 group-hover:text-terminal-green transition-colors" />
-            <span className="text-[10px] font-mono uppercase tracking-widest text-white/50 group-hover:text-terminal-green transition-colors hidden sm:block">System</span>
-          </button>
-
-          {/* Theme Toggle */}
-          <button
-            onClick={() => setIsDarkTheme(!isDarkTheme)}
-            title={isDarkTheme ? 'Switch to Light Mode' : 'Switch to Dark Mode'}
-            className="relative flex items-center gap-2 px-3 py-1.5 rounded border border-white/10 bg-surface-900 hover:border-cyber-blue/50 transition-colors group overflow-hidden"
-          >
-            {/* Animated background pill */}
-            <span
-              className={`absolute inset-0 rounded transition-all duration-500 ${isDarkTheme
-                ? 'bg-transparent'
-                : 'bg-gradient-to-r from-amber-100/30 to-sky-100/20'
-                }`}
-            />
-            <span className="relative flex items-center gap-2">
-              {isDarkTheme ? (
-                <>
-                  <Sun
-                    size={14}
-                    className="text-amber-400 group-hover:rotate-90 transition-transform duration-500"
-                  />
-                  <span className="text-[10px] font-mono uppercase tracking-widest text-white/50 group-hover:text-amber-400 transition-colors hidden sm:block">
-                    Light
-                  </span>
-                </>
-              ) : (
-                <>
-                  <Moon
-                    size={14}
-                    className="text-cyber-blue group-hover:-rotate-12 transition-transform duration-500"
-                  />
-                  <span className="text-[10px] font-mono uppercase tracking-widest hidden sm:block" style={{ color: '#0F6FBF' }}>
-                    Dark
-                  </span>
-                </>
-              )}
-            </span>
-          </button>
-
-          {/* Map Mode Toggle */}
-          {(viewMode === 'map' || viewMode === 'dashboard') && (
-            <div className="flex items-center bg-surface-900 border border-white/10 rounded overflow-hidden">
-              <button
-                onClick={() => setMapMode('heatmap')}
-                className={`flex items-center gap-2 px-3 py-1 transition-colors ${mapMode === 'heatmap' ? 'bg-cyber-blue text-surface-900' : 'hover:bg-white/5 text-white/50'}`}
-              >
-                <Activity size={12} />
-                <span className="text-[9px] font-mono font-bold uppercase tracking-tight">HEATMAP</span>
-              </button>
-              <div className="w-[1px] h-4 bg-white/10" />
-              <button
-                onClick={() => setMapMode('clusters')}
-                className={`flex items-center gap-2 px-3 py-1 transition-colors ${mapMode === 'clusters' ? 'bg-cyber-blue text-surface-900' : 'hover:bg-white/5 text-white/50'}`}
-              >
-                <Layers size={12} />
-                <span className="text-[9px] font-mono font-bold uppercase tracking-tight">CLUSTERS</span>
-              </button>
+              <DateRangeSlider />
             </div>
           )}
         </div>
-      </header>
+        <button
+          type="button"
+          onClick={() => setShowMobileFilters((open) => !open)}
+          aria-expanded={showMobileFilters}
+          aria-label="Filters"
+          className="on-brand control max-sm:order-1 max-sm:flex-1 max-sm:justify-center xl:hidden"
+        >
+          <ListFilter size={14} className="text-ink-3" />
+          Filters
+          {activeFilterCount > 0 && (
+            <span className="rounded-full bg-accent px-1.5 text-xs font-semibold text-accent-ink">{activeFilterCount}</span>
+          )}
+        </button>
 
-      {/* ── Filters Row ── */}
-      <div className="border-b border-white/5 bg-surface-800/50 px-6 py-3">
-        <div className="flex flex-wrap items-end gap-4">
+        <div
+          className={`${showMobileFilters ? 'flex' : 'hidden'} order-2 flex-wrap items-center gap-2 max-xl:basis-full xl:order-none xl:flex`}
+        >
           <SearchableDropdown
             title="Category"
             value={activeCategory}
-            options={CATEGORIES.map((cat) => ({ value: cat, label: cat === 'POPULAR' ? 'POPULAR NEWS' : cat }))}
-            placeholder="ALL"
-            onChange={(value) => {
-              const next = value || 'ALL';
-              setActiveCategory(next);
-              setEventRootCodes(CATEGORY_TO_ROOT_CODES[next] || null);
-              // When the user chooses the special Popular category, toggle a
-              // special theme flag so the map renders the popular-stars overlay.
-              if (next === 'POPULAR') {
-                setActiveThemeCategory('POPULAR_NEWS');
-              } else if (activeThemeCategory === 'POPULAR_NEWS') {
-                // Clear the special theme if another category is selected.
-                setActiveThemeCategory(null);
-              }
-            }}
+            defaultValue="ALL"
+            options={CATEGORIES}
+            placeholder="All"
+            onChange={selectCategory}
           />
-
           <SearchableDropdown
             title="Theme"
             value={activeThemeCategory}
-            options={((): DropdownOption[] => {
-              const counts = themeCategoriesQuery.data?.data || {};
-              const base: DropdownOption = { value: null, label: 'ALL THEMES' };
-              const options = THEME_CATEGORIES.map((cat) => ({
-                value: cat.key,
-                label: cat.label,
-                count: counts[cat.key],
-              }));
-              return [base, ...options];
-            })()}
-            placeholder="ALL THEMES"
-            onChange={(value) => setActiveThemeCategory(value)}
+            options={themeOptions}
+            placeholder="All"
+            onChange={setActiveThemeCategory}
           />
-
           <GeoFilterBar />
+          {isFiltered && (
+            <button
+              type="button"
+              onClick={clearFilters}
+              aria-label="Clear filters"
+              className="on-brand inline-flex h-8 shrink-0 items-center gap-1.5 rounded-control px-2 text-ui whitespace-nowrap text-ink-2 hover:text-ink pointer-coarse:h-11"
+            >
+              <X size={14} />
+              Clear
+            </button>
+          )}
+        </div>
+
+        <div className="on-brand -mr-2 ml-auto flex items-center gap-1">
+          <span className="mr-2 flex items-center gap-2 text-xs whitespace-nowrap text-ink-3 max-sm:hidden">
+            <span className={`size-1.5 rounded-full ${healthQuery.isError ? 'bg-conflict' : 'bg-good'}`} />
+            {healthQuery.isError ? 'Offline' : lastSync ? `Synced ${formatAgo(lastSync)}` : 'Connecting'}
+          </span>
+          <button
+            type="button"
+            onClick={() => setIsDarkTheme(!isDarkTheme)}
+            className="icon-button"
+            aria-label={isDarkTheme ? 'Switch to light theme' : 'Switch to dark theme'}
+            title={isDarkTheme ? 'Light theme' : 'Dark theme'}
+          >
+            {isDarkTheme ? <Sun size={16} /> : <Moon size={16} />}
+          </button>
+          <button
+            type="button"
+            onClick={() => setShowSystemPanel(true)}
+            className="icon-button"
+            aria-label="System settings"
+            title="System"
+          >
+            <Settings size={16} />
+          </button>
+        </div>
+      </header>
+
+      {/* One screen: panes share hairlines and scroll on their own. Phones get a single page. */}
+      <div className="relative flex min-h-0 flex-1">
+        <main className="flex min-w-0 flex-1 flex-col">
+          {viewMode === 'overview' ? (
+            <div className="flex min-h-0 flex-1 flex-col gap-px overflow-y-auto bg-line max-lg:*:shrink-0">
+              <Headline
+                themeCategory={activeThemeCategory}
+                filterLabel={
+                  activeCategory !== 'ALL' ? categoryLabel.toLowerCase() : activeThemeCategory ? 'matching' : undefined
+                }
+              />
+              <CountryTable className="lg:hidden" />
+              <MinimalEventMap themeCategory={activeThemeCategory} className="h-56 min-h-56 lg:h-auto lg:min-h-64 lg:flex-[1.15] 2xl:flex-[1.7]" />
+              <CountryKeyLine className="h-9 bg-panel lg:hidden" />
+              <Timeline themeCategory={activeThemeCategory} className="shrink-0" />
+              <TrendingNewsFeed
+                category={activeCategory}
+                title={activeCategory === 'ALL' ? 'Events' : `${categoryLabel} events`}
+                themeCategory={activeThemeCategory}
+                className="lg:min-h-60 lg:flex-1"
+              />
+            </div>
+          ) : viewMode === 'map' ? (
+            <div className="flex min-h-0 flex-1 flex-col gap-px bg-line">
+              <div className="relative min-h-0 flex-1">
+                <GlobalEventMap themeCategory={activeThemeCategory} />
+              </div>
+              <Timeline themeCategory={activeThemeCategory} className="shrink-0" />
+            </div>
+          ) : (
+            <div className="@container flex min-h-0 flex-1 flex-col overflow-y-auto">
+              <h2 className="sr-only">Coverage</h2>
+              <CoverageLead themeCategory={activeThemeCategory} />
+              <div className="grid flex-1 grid-cols-1 gap-px bg-line [--radius-panel:0px] *:border-0 @4xl:grid-cols-12 @4xl:grid-rows-[minmax(17rem,1fr)_auto]">
+                <EventTrendChart themeCategory={activeThemeCategory} className="@4xl:col-span-8" />
+                <SentimentPanel themeCategory={activeThemeCategory} className="@4xl:col-span-4" />
+                <TopEntitiesPanel themeCategory={activeThemeCategory} className="@4xl:col-span-4" />
+                <TopSourcesPanel themeCategory={activeThemeCategory} className="@4xl:col-span-4" />
+                <LiveNewsWall className="@4xl:col-span-4" />
+              </div>
+            </div>
+          )}
+        </main>
+
+        {/* The rail: the country table, or whatever was opened from it. */}
+        <div className="flex shrink-0 flex-col border-line max-lg:contents lg:w-96 lg:border-l xl:w-120">
+          <CountryTable className={selectedCountry ? 'hidden' : 'flex-1 max-lg:hidden'} />
+          <IntelligencePanel />
         </div>
       </div>
 
-      {/* ── Main Layout ── */}
-      <main className="flex-1 relative overflow-hidden flex flex-col">
-        {viewMode === 'dashboard' ? (
-          <div className="flex-1 overflow-y-auto p-6 md:p-8 custom-scrollbar">
-            <div className="max-w-7xl mx-auto space-y-6">
-
-              {/* KPI Metrics Row */}
-              <div className="grid grid-cols-2 md:grid-cols-4 gap-4">
-                <div className="glass-panel p-5 rounded-xl flex flex-col justify-between shadow-lg border-white/5 hover:border-cyber-blue/30 transition-colors relative overflow-hidden group">
-                  <div className="absolute -right-4 -top-4 w-16 h-16 bg-cyber-blue/5 rounded-full group-hover:scale-150 transition-transform duration-500 blur-xl" />
-                  <div className="flex items-center gap-2 mb-2">
-                    <Activity size={14} className="text-cyber-blue" />
-                    <span className="data-ink text-[10px]">Global Events</span>
-                  </div>
-                  <div className="text-3xl font-bold font-mono text-white glowing-text">
-                    {pulseQuery.isLoading ? '...' : pulseQuery.data?.total_events_today.toLocaleString() || 0}
-                  </div>
-                  <div className="text-[10px] font-mono text-white/40 mt-2 uppercase">24 Hour Window</div>
-                </div>
-
-                <div className="glass-panel p-5 rounded-xl flex flex-col justify-between shadow-lg border-white/5 hover:border-terminal-green/30 transition-colors relative overflow-hidden group">
-                  <div className="absolute -right-4 -top-4 w-16 h-16 bg-terminal-green/5 rounded-full group-hover:scale-150 transition-transform duration-500 blur-xl" />
-                  <div className="flex items-center gap-2 mb-2">
-                    <Globe size={14} className="text-terminal-green" />
-                    <span className="data-ink text-terminal-green text-[10px]">Most Active Region</span>
-                  </div>
-                  <div className="text-2xl font-bold font-mono text-white truncate">
-                    {pulseQuery.isLoading ? '...' : pulseQuery.data?.most_active_display || pulseQuery.data?.most_active_country || 'None'}
-                  </div>
-                  <div className="text-[10px] font-mono text-white/40 mt-2 uppercase">Highest Volume</div>
-                </div>
-
-                <div className="glass-panel p-5 rounded-xl flex flex-col justify-between shadow-lg border-white/5 hover:border-cyber-red/30 transition-colors relative overflow-hidden group">
-                  <div className="absolute -right-4 -top-4 w-16 h-16 bg-cyber-red/5 rounded-full group-hover:scale-150 transition-transform duration-500 blur-xl" />
-                  <div className="flex items-center gap-2 mb-2">
-                    <Activity size={14} className="text-cyber-red" />
-                    <span className="data-ink text-cyber-red text-[10px]">Highest Hostility</span>
-                  </div>
-                  <div className="text-2xl font-bold font-mono text-white truncate">
-                    {pulseQuery.isLoading ? '...' : pulseQuery.data?.most_hostile_display || pulseQuery.data?.most_hostile_country || 'None'}
-                  </div>
-                  <div className="text-[10px] font-mono text-white/40 mt-2 uppercase">Lowest Goldstein Avg</div>
-                </div>
-
-                <div className="glass-panel p-5 rounded-xl flex flex-col justify-between shadow-lg border-white/5 hover:border-amber-400/30 transition-colors relative overflow-hidden group">
-                  <div className="absolute -right-4 -top-4 w-16 h-16 bg-amber-400/5 rounded-full group-hover:scale-150 transition-transform duration-500 blur-xl" />
-                  <div className="flex items-center gap-2 mb-2">
-                    <Database size={14} className="text-amber-400" />
-                    <span className="data-ink text-amber-400 text-[10px]">Conflict Ratio</span>
-                  </div>
-                  <div className="text-3xl font-bold font-mono text-white">
-                    {pulseQuery.isLoading ? '...' : pulseQuery.data?.global_conflict_ratio != null ? (pulseQuery.data.global_conflict_ratio * 100).toFixed(1) + '%' : '--'}
-                  </div>
-                  <div className="text-[10px] font-mono text-white/40 mt-2 uppercase">Global Average</div>
-                </div>
-              </div>
-
-              {/* Event Volume Trend Chart - Full width */}
-              <div className="w-full">
-                <EventTrendChart
-                  eventRootCodes={eventRootCodes}
-                  geoFilter={geoFilter}
-                  themeCategory={activeThemeCategory}
-                />
-              </div>
-
-              {/* Row: Entities (People) and Sources */}
-              <div className="grid grid-cols-1 lg:grid-cols-2 gap-6">
-                <PeopleMentionsChart
-                  eventRootCodes={eventRootCodes}
-                  geoFilter={geoFilter}
-                  themeCategory={activeThemeCategory}
-                />
-                <SourceMentionsChart
-                  eventRootCodes={eventRootCodes}
-                  geoFilter={geoFilter}
-                  themeCategory={activeThemeCategory}
-                />
-              </div>
-
-              {/* Row: Inline Map & Stats Stack */}
-              <div className="grid grid-cols-1 lg:grid-cols-12 gap-6">
-                {/* Inline Map View */}
-                <div className="lg:col-span-8 glass-panel rounded-xl overflow-hidden relative group border-white/5 h-[500px]">
-                   <div className="absolute top-4 right-4 z-10">
-                     <button
-                       onClick={() => setViewMode('map')}
-                       className="bg-surface-900/80 hover:bg-cyber-blue hover:text-surface-900 border border-cyber-blue/50 p-2 rounded transition-all group/btn flex items-center gap-2"
-                       title="Open Globe View"
-                     >
-                        <Maximize2 size={16} />
-                        <span className="text-[10px] font-mono font-bold uppercase tracking-widest hidden group-hover/btn:block">Open Globe View</span>
-                     </button>
-                   </div>
-                   <MinimalEventMap themeCategory={activeThemeCategory} />
-                </div>
-
-                {/* Right Stack: Sentiment & Threats */}
-                <div className="lg:col-span-4 flex flex-col gap-6 h-[500px]">
-                  <div className="flex-1 min-h-0">
-                    <SentimentDonutChart />
-                  </div>
-                  <div className="flex-1 min-h-0">
-                    <TopThreatCard />
-                  </div>
-                </div>
-              </div>
-
-              {/* Row: YouTube Embed (LiveNewsWall) & Anomalies (SpikeAlertsCard) */}
-              <div className="grid grid-cols-1 lg:grid-cols-12 gap-6">
-                <div className="lg:col-span-8">
-                  <LiveNewsWall />
-                </div>
-                <div className="lg:col-span-4 h-[400px]">
-                  <SpikeAlertsCard />
-                </div>
-              </div>
-
-              {/* Category-specific feed */}
-              {activeCategory !== 'ALL' && (
-                 <TrendingNewsFeed
-                    category={activeCategory}
-                    eventRootCodes={eventRootCodes}
-                    geoFilter={geoFilter}
-                    themeCategory={activeThemeCategory}
-                  />
-              )}
-
-              {/* Padding at the bottom so the ticker doesn't overlap */}
-              <div className="h-24"></div>
-            </div>
-          </div>
-        ) : (
-          <div className={`flex-1 relative overflow-hidden ${isDarkTheme ? 'bg-black' : 'bg-slate-50'}`}>
-            <GlobalEventMap themeCategory={activeThemeCategory} />
-
-            {/* Map overlay controls */}
-            <div className="absolute top-6 left-6 z-10">
+      {showSystemPanel && (
+        <div className="fixed inset-0 z-[60] bg-black/40">
+          <div
+            ref={systemPanelRef}
+            role="dialog"
+            aria-modal="true"
+            aria-label="System"
+            className="absolute inset-y-0 right-0 flex w-full animate-drawer sm:w-96 xl:w-120 flex-col border-l border-line bg-panel shadow-pop"
+          >
+            <div className="flex h-14 shrink-0 items-center justify-between border-b border-line pr-3 pl-5">
+              <h2 className="text-base font-semibold">System</h2>
               <button
-                onClick={() => setViewMode('dashboard')}
-                className="glass-panel px-4 py-2.5 rounded shadow-xl flex items-center gap-3 hover:bg-white/10 transition-colors text-white group border-cyber-blue/30"
+                type="button"
+                autoFocus
+                onClick={() => setShowSystemPanel(false)}
+                className="icon-button"
+                aria-label="Close system panel"
               >
-                <ArrowLeft size={16} className="text-cyber-blue group-hover:-translate-x-1 transition-transform" />
-                <span className="font-mono text-[10px] font-bold uppercase tracking-widest text-cyber-blue">Return to Dashboard</span>
+                <X size={18} />
               </button>
             </div>
-          </div>
-        )}
-
-        {/* Intelligence Panel floats over everything when an entity is selected */}
-        <IntelligencePanel dockToHeader={viewMode === 'dashboard'} />
-
-        {/* Ambient controls stuck to bottom */}
-        <div className="absolute bottom-0 w-full z-20">
-          <GlobalStatsTicker
-            eventRootCodes={eventRootCodes}
-            geoFilter={geoFilter}
-            themeCategory={activeThemeCategory}
-          />
-        </div>
-
-        {/* ── System Panel Drawer ── */}
-        {showSystemPanel && (
-          <>
-            {/* Backdrop */}
-            <div
-              className={`absolute inset-0 z-40 backdrop-blur-sm transition-all duration-300 ${
-                isDarkTheme ? 'bg-black/60' : 'bg-slate-900/20'
-              }`}
-              onClick={() => setShowSystemPanel(false)}
-            />
-            {/* Drawer */}
-            <div className="absolute top-0 right-0 h-full w-full max-w-md z-50 flex flex-col bg-surface-800 border-l border-white/10 shadow-2xl animate-in slide-in-from-right duration-300">
-              {/* Drawer Header */}
-              <div className="h-14 flex items-center justify-between px-5 border-b border-white/10 shrink-0">
-                <div className="flex items-center gap-3">
-                  <Terminal size={16} className="text-terminal-green" />
-                  <span className="font-mono text-sm font-bold uppercase tracking-widest text-white">Runtime Controls</span>
-                </div>
-                <button
-                  onClick={() => setShowSystemPanel(false)}
-                  className="p-2 rounded hover:bg-white/10 transition-colors text-white/50 hover:text-white"
-                >
-                  <X size={16} />
-                </button>
-              </div>
-              {/* Drawer Content */}
-              <div className="flex-1 overflow-y-auto custom-scrollbar p-4">
-                <SystemControlPanel />
-              </div>
+            <div className="flex-1 overflow-y-auto">
+              <SystemControlPanel />
             </div>
-          </>
-        )}
-
-      </main>
+          </div>
+        </div>
+      )}
     </div>
   );
 }

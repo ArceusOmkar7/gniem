@@ -1,153 +1,91 @@
 import { useMemo } from 'react';
 import { useQuery } from '@tanstack/react-query';
-import { X } from 'lucide-react';
 
 import { apiService } from '../../services/api';
 import { useStore } from '../../store/useStore';
-import type { GeoDrillItem } from '../../types';
+import { countryCode, countryLabel, useCountries } from '../../hooks/useCountries';
 import { SearchableDropdown, type DropdownOption } from './SearchableDropdown';
 
-function getCountryCode(item: GeoDrillItem): string {
-  return (item.code || item.name || '').toUpperCase();
-}
-
-function formatCountryLabel(item: GeoDrillItem): string {
-  if (item.display) return item.display;
-  if (item.code && item.name && item.name !== item.code) {
-    return `${item.name} (${item.code})`;
-  }
-  return item.name;
-}
-
+/** Country, then state, then city. Each level appears once the one above is set. */
 export const GeoFilterBar = () => {
-  const { dateRange, dateWindowReady, geoFilter, setGeoFilter } = useStore();
-
-  const countriesQuery = useQuery({
-    queryKey: ['geo-drill', 'countries', dateRange[0], dateRange[1], geoFilter.countryCode],
-    queryFn: () => apiService.getGeoDrill(dateRange[0], dateRange[1]),
-    enabled: dateWindowReady,
-    staleTime: 60_000,
-  });
+  const { dateRange, dateWindowReady, geoFilter, setGeoFilter, scope, setSelectedEvent } = useStore();
+  const { countryCode: country, stateName, cityName } = geoFilter;
+  const { countries } = useCountries();
 
   const statesQuery = useQuery({
-    queryKey: ['geo-drill', 'states', dateRange[0], dateRange[1], geoFilter.countryCode],
-    queryFn: () => apiService.getGeoDrill(dateRange[0], dateRange[1], geoFilter.countryCode, null),
-    enabled: !!geoFilter.countryCode && dateWindowReady,
+    queryKey: ['geo-drill', 'states', dateRange[0], dateRange[1], country],
+    queryFn: () => apiService.getGeoDrill(dateRange[0], dateRange[1], country, null),
+    enabled: !!country && dateWindowReady,
     staleTime: 60_000,
   });
 
   const citiesQuery = useQuery({
-    queryKey: ['geo-drill', 'cities', dateRange[0], dateRange[1], geoFilter.countryCode, geoFilter.stateName],
-    queryFn: () =>
-      apiService.getGeoDrill(
-        dateRange[0],
-        dateRange[1],
-        geoFilter.countryCode,
-        geoFilter.stateName
-      ),
-    enabled: !!geoFilter.countryCode && !!geoFilter.stateName && dateWindowReady,
+    queryKey: ['geo-drill', 'cities', dateRange[0], dateRange[1], country, stateName],
+    queryFn: () => apiService.getGeoDrill(dateRange[0], dateRange[1], country, stateName),
+    enabled: !!country && !!stateName && dateWindowReady,
     staleTime: 60_000,
   });
 
-  const countries = countriesQuery.data?.items ?? [];
-  const states = statesQuery.data?.items ?? [];
-  const cities = citiesQuery.data?.items ?? [];
   const stateAvailable = statesQuery.data?.state_available ?? true;
-  const stateReason =
-    statesQuery.data?.state_reason ||
-    'State drill requires ActionGeo lat/long; refresh hot-tier data (daily pull or realtime fetch).';
 
-  const countryOptions = useMemo<DropdownOption[]>(() => {
-    const base: DropdownOption = { value: null, label: 'GLOBAL' };
-    const options = countries
-      .map((item): DropdownOption | null => {
-        const code = getCountryCode(item);
-        if (!code) return null;
-        return {
-          value: code,
-          label: formatCountryLabel(item),
-          count: item.count,
-        };
-      })
-      .filter((opt): opt is DropdownOption => opt !== null);
-    return [base, ...options];
-  }, [countries]);
+  const countryOptions = useMemo<DropdownOption[]>(
+    () => [
+      { value: null, label: 'Global' },
+      ...countries.map((item) => ({ value: countryCode(item), label: countryLabel(item), count: item.count })),
+    ],
+    [countries]
+  );
 
-  const stateOptions = useMemo<DropdownOption[]>(() => {
-    if (!stateAvailable) return [];
-    return states.map((item) => ({
-      value: item.name,
-      label: item.name,
-      count: item.count,
-    }));
-  }, [stateAvailable, states]);
+  const stateOptions = useMemo<DropdownOption[]>(
+    () => [
+      { value: null, label: 'All states' },
+      ...(statesQuery.data?.items ?? []).map((item) => ({ value: item.name, label: item.name, count: item.count })),
+    ],
+    [statesQuery.data]
+  );
 
-  const cityOptions = useMemo<DropdownOption[]>(() => {
-    const base: DropdownOption = { value: null, label: 'All cities' };
-    const options = cities.map((item) => ({
-      value: item.name,
-      label: item.name,
-      count: item.count,
-    }));
-    return [base, ...options];
-  }, [cities]);
-
-  const handleClear = () => {
-    setGeoFilter({ countryCode: null, stateName: null, cityName: null });
-  };
+  const cityOptions = useMemo<DropdownOption[]>(
+    () => [
+      { value: null, label: 'All cities' },
+      ...(citiesQuery.data?.items ?? []).map((item) => ({ value: item.name, label: item.name, count: item.count })),
+    ],
+    [citiesQuery.data]
+  );
 
   return (
     <>
       <SearchableDropdown
         title="Country"
-        value={geoFilter.countryCode}
+        // An open country narrows the lists too, so the control has to say so.
+        value={country ?? scope}
         options={countryOptions}
-        placeholder="GLOBAL"
-        onChange={(value) => setGeoFilter({ countryCode: value, stateName: null, cityName: null })}
+        placeholder={country ?? scope ?? 'Global'}
+        onChange={(value) => {
+          setSelectedEvent(null);
+          setGeoFilter({ countryCode: value, stateName: null, cityName: null });
+        }}
       />
-
-      <SearchableDropdown
-        title="State"
-        value={geoFilter.stateName}
-        options={stateOptions}
-        placeholder="All states"
-        disabled={!geoFilter.countryCode || !stateAvailable}
-        disabledReason={!geoFilter.countryCode ? 'Select a country first.' : stateReason}
-        onChange={(value) => setGeoFilter({
-          countryCode: geoFilter.countryCode,
-          stateName: value,
-          cityName: null,
-        })}
-      />
-
-      <SearchableDropdown
-        title="City"
-        value={geoFilter.cityName}
-        options={cityOptions}
-        placeholder="All cities"
-        disabled={!geoFilter.countryCode || !geoFilter.stateName}
-        disabledReason={
-          !geoFilter.countryCode
-            ? 'Select a country first.'
-            : !geoFilter.stateName
-            ? 'Select a state first.'
-            : undefined
-        }
-        onChange={(value) => setGeoFilter({
-          countryCode: geoFilter.countryCode,
-          stateName: geoFilter.stateName,
-          cityName: value,
-        })}
-      />
-
-      {(geoFilter.countryCode || geoFilter.stateName || geoFilter.cityName) && (
-        <button
-          onClick={handleClear}
-          className="ml-auto flex items-center gap-1 px-3 py-2 rounded border border-cyber-red/40 text-cyber-red/80 hover:text-cyber-red hover:border-cyber-red/70 transition-all text-[10px] font-mono uppercase tracking-widest"
-        >
-          <X size={12} />
-          Clear
-        </button>
+      {country && (
+        <SearchableDropdown
+          title="State"
+          value={stateName}
+          options={stateOptions}
+          placeholder="All states"
+          disabled={!stateAvailable}
+          disabledReason={
+            statesQuery.data?.state_reason || 'State filtering needs event coordinates. Refresh the recent data to add them.'
+          }
+          onChange={(value) => setGeoFilter({ countryCode: country, stateName: value, cityName: null })}
+        />
+      )}
+      {country && stateName && (
+        <SearchableDropdown
+          title="City"
+          value={cityName}
+          options={cityOptions}
+          placeholder="All cities"
+          onChange={(value) => setGeoFilter({ countryCode: country, stateName, cityName: value })}
+        />
       )}
     </>
   );
