@@ -23,7 +23,7 @@ export const CountryKey = ({ zoom, className = '' }: { zoom: number; className?:
   const palette = mapPalette(isDarkTheme);
   const range = (text: string) => <span className="ml-auto pl-2 text-ink-3 tabular-nums">{text}</span>;
   return (
-    <ul className={`flex w-34 flex-col gap-1.5 rounded-control border border-line bg-panel px-2.5 py-2 ${className}`}>
+    <ul className={`flex min-w-34 flex-col gap-1.5 rounded-control border border-line bg-panel px-2.5 py-2 ${className}`}>
       <Key mark={<span className="rounded-full ring-2 ring-ink"><Swatch color={palette.conflict} diameter={9} /></span>}>Critical {range('71+')}</Key>
       <Key mark={<span className="rounded-full ring-1 ring-ink"><Swatch color={palette.elevated} diameter={9} /></span>}>Elevated {range('51+')}</Key>
       <Key mark={<QuietSwatch />}>Lower</Key>
