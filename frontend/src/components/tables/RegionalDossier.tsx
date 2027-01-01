@@ -3,15 +3,18 @@ import { useQuery } from '@tanstack/react-query';
 import { Area, AreaChart, CartesianGrid, ComposedChart, Line, ReferenceLine, ResponsiveContainer, Tooltip, XAxis, YAxis } from 'recharts';
 
 import { apiService } from '../../services/api';
+import { useDateWindow } from '../../hooks/useDateWindow';
+import { useUnusualActivity } from '../../hooks/useUnusualActivity';
 import { useDeltas, useThreats } from '../../hooks/useThreats';
 import { useStore } from '../../store/useStore';
 import { cleanGkgTheme, eventLabel } from '../../lib/gdelt-lookups';
 import { formatCompact, formatDate, formatDay, formatName, formatPercent, formatSigned, headlineFromUrl, hostname, shiftDate } from '../../lib/format';
-import { signText, threatSeverity } from '../../lib/severity';
+import { signText, threatParts, threatSeverity } from '../../lib/severity';
 import type { Event } from '../../types';
 import { PanelMessage } from '../ui/Panel';
 import { axisProps, cursorProps, yAxis } from '../../lib/chart';
 import { ChartTooltip } from '../ui/ChartTooltip';
+import { UnusualMark } from '../ui/UnusualTag';
 import { InfoTip } from '../ui/InfoTip';
 import { GLOSSARY } from '../../lib/glossary';
 import { PanelSection, Tag } from './PanelSection';
@@ -148,6 +151,10 @@ export const RegionalDossier = ({ countryCode }: { countryCode: string }) => {
   const events = (eventsQuery.data?.data ?? []) as Event[];
   const risk = riskQuery.data;
   const severity = risk ? threatSeverity(risk.score) : null;
+  const parts = risk ? threatParts(risk.conflict_ratio, risk.avg_goldstein, risk.avg_tone) : null;
+  const { isCurrent } = useDateWindow();
+  const { countries: unusualCountries } = useUnusualActivity();
+  const unusual = isCurrent ? unusualCountries.find((entry) => entry.code === countryCode) : undefined;
 
   return (
     <>
@@ -168,22 +175,44 @@ export const RegionalDossier = ({ countryCode }: { countryCode: string }) => {
                 )}
               </span>
             </div>
-            <div className="mt-4 h-1.5 rounded-full bg-raised">
+            <div className="relative mt-4 h-1.5 rounded-full bg-raised">
               <div className={`h-full rounded-full ${severity.bg}`} style={{ width: `${risk.score}%` }} />
+              {[51, 71].map((cut) => (
+                <span
+                  key={cut}
+                  title={cut === 51 ? 'Elevated from 51' : 'Critical from 71'}
+                  className="absolute -inset-y-0.5 w-0.5 bg-panel"
+                  style={{ left: `${cut}%` }}
+                />
+              ))}
             </div>
             <dl className="mt-4 grid grid-cols-3 gap-4">
               {[
-                ['Conflict share', formatPercent(risk.conflict_ratio, 0), '40% of score'],
-                ['Goldstein', risk.avg_goldstein != null ? formatSigned(risk.avg_goldstein) : '–', '35% of score'],
-                ['Tone', risk.avg_tone != null ? formatSigned(risk.avg_tone) : '–', '25% of score'],
-              ].map(([label, value, weight]) => (
+                { label: 'Conflict share', value: formatPercent(risk.conflict_ratio, 0), part: parts!.conflict },
+                {
+                  label: 'Goldstein',
+                  value: risk.avg_goldstein != null ? formatSigned(risk.avg_goldstein) : '–',
+                  part: parts!.goldstein,
+                },
+                { label: 'Tone', value: risk.avg_tone != null ? formatSigned(risk.avg_tone) : '–', part: parts!.tone },
+              ].map(({ label, value, part }) => (
                 <div key={label}>
                   <dt className="text-xs text-ink-3">{label}</dt>
                   <dd className="mt-0.5 text-sm font-medium text-ink tabular-nums">{value}</dd>
-                  <dd className="text-xs text-ink-3">{weight}</dd>
+                  <dd className="text-xs text-ink-3 tabular-nums">
+                    adds {Math.round(part.points)} of {part.of}
+                  </dd>
                 </div>
               ))}
             </dl>
+            {unusual && (
+              <p className="mt-4 flex items-start gap-2 border-t border-line pt-3 text-ui text-ink-2">
+                <UnusualMark className="mt-0.5 size-4" />
+                {unusual.spike
+                  ? `Unusual today: ${unusual.spike.events.toLocaleString()} events in 24 hours, ${unusual.spike.baseline.toLocaleString()} on a typical day.`
+                  : `Unusual today: ${(unusual.reason ?? 'pattern differs from the last 90 days').replace(/^[A-Z]/, (c) => c.toLowerCase())}.`}
+              </p>
+            )}
           </>
         ) : riskQuery.isError ? (
           <p className="text-ui text-ink-2">The score didn’t load. Reopen this country to try again.</p>

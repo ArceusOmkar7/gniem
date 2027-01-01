@@ -1,6 +1,6 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { useQuery } from '@tanstack/react-query';
-import { Calendar, ChevronDown, ListFilter, Moon, SlidersHorizontal, Sun, X } from 'lucide-react';
+import { Calendar, ChevronDown, ListFilter, Moon, Settings, Sun, X } from 'lucide-react';
 
 import { DateRangeSlider } from './components/ambient/DateRangeSlider';
 import { EventTrendChart } from './components/ambient/EventTrendChart';
@@ -285,7 +285,7 @@ function App() {
             aria-label="System settings"
             title="System"
           >
-            <SlidersHorizontal size={16} />
+            <Settings size={16} />
           </button>
         </div>
       </header>

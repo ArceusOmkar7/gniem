@@ -5,10 +5,9 @@ import { ArrowDown, ArrowUp, ExternalLink } from 'lucide-react';
 import { apiService } from '../../services/api';
 import { useStore } from '../../store/useStore';
 import { useCountries } from '../../hooks/useCountries';
-import { useDateWindow } from '../../hooks/useDateWindow';
 import { useDailyTrend } from '../../hooks/useDailyTrend';
 import { useScopedGeo } from '../../hooks/useScopedGeo';
-import { useUnusualActivity } from '../../hooks/useUnusualActivity';
+import { useUnusualFilter } from '../../hooks/useUnusualFilter';
 import { formatDay, formatSigned, headlineFromUrl, hostname } from '../../lib/format';
 import { eventLabel, shortEventLabel } from '../../lib/gdelt-lookups';
 import type { Event } from '../../types';
@@ -39,7 +38,7 @@ type Sort = { key: SortKey; descending: boolean };
 
 /** Shared by the header and the rows, so columns always line up. */
 const GRID =
-  'grid grid-cols-[minmax(0,1fr)_auto] items-center gap-x-3.5 px-4 sm:px-5 @xl:grid-cols-[minmax(0,1fr)_9.25rem_2.875rem_3.5rem_1.5rem] @4xl:grid-cols-[minmax(0,1fr)_9.25rem_7.25rem_2.875rem_3.5rem_3.625rem_1.5rem]';
+  'grid grid-cols-[minmax(0,1fr)_auto] items-center gap-x-3.5 px-4 sm:px-5 @xl:grid-cols-[minmax(0,1fr)_9.25rem_2.875rem_3.5rem_1.5rem] @4xl:grid-cols-[minmax(0,1fr)_9rem_6.875rem_2.875rem_3.5rem_3.625rem_1.5rem]';
 
 const sortValue = (event: Event, key: SortKey) =>
   key === 'sql_date' ? Number(String(event.sql_date).replace(/\D/g, '')) : Number(event[key] ?? 0);
@@ -48,7 +47,7 @@ const kindOf = ({ goldstein_scale: score }: Event): Kind =>
   (score ?? 0) < -2 ? 'conflict' : (score ?? 0) > 2 ? 'cooperative' : 'neutral';
 
 export const TrendingNewsFeed = ({ category, title, themeCategory, className = '' }: TrendingNewsFeedProps) => {
-  const { dateRange, dateWindowReady, eventRootCodes, scope, selectedEventId, setSelectedEvent, onlyUnusual } = useStore();
+  const { dateRange, dateWindowReady, eventRootCodes, scope, selectedEventId, setSelectedEvent, setEventQueue } = useStore();
   const geo = useScopedGeo();
   const { nameOf } = useCountries();
   const { data: trend } = useDailyTrend(themeCategory);
@@ -58,11 +57,10 @@ export const TrendingNewsFeed = ({ category, title, themeCategory, className = '
   const onlyPopular = category === 'POPULAR' || themeCategory === 'POPULAR_NEWS';
 
   // The unusual filter covers several countries, and the API takes one at a time.
-  const { countries: unusual } = useUnusualActivity();
-  const { isCurrent } = useDateWindow();
-  const byUnusual = onlyUnusual && isCurrent && !geo.countryCode && unusual.length > 0;
+  const unusual = useUnusualFilter();
+  const byUnusual = !!unusual;
   const perCountry = useQueries({
-    queries: (byUnusual ? unusual : []).map(({ code }) => ({
+    queries: (unusual ?? []).map(({ code }) => ({
       queryKey: ['country-events', code, dateRange, eventRootCodes, themeCategory],
       queryFn: () =>
         apiService.getGlobalEvents(
@@ -136,7 +134,7 @@ export const TrendingNewsFeed = ({ category, title, themeCategory, className = '
           <h2 className="flex min-w-0 text-base font-semibold tracking-[-0.005em] text-ink">
             <span className="shrink-0">
               {title}
-              {byUnusual && ` in ${unusual.length} unusual countries`}
+              {unusual && ` in ${unusual.length} unusual countries`}
             </span>
             {scope && (
               <span className="ml-[0.25em] flex min-w-0 gap-[0.25em]">
@@ -144,7 +142,7 @@ export const TrendingNewsFeed = ({ category, title, themeCategory, className = '
               </span>
             )}
           </h2>
-          {total > 0 && events.length > 0 && !byUnusual && (
+          {total > 0 && events.length > 0 && (
             <span className="shrink-0 tabular-nums @max-xl:hidden">
               {Math.min(events.length, total).toLocaleString()} of {total.toLocaleString()}
             </span>
@@ -199,7 +197,10 @@ export const TrendingNewsFeed = ({ category, title, themeCategory, className = '
                       {/* The button stretches over the row; the source link sits above it. */}
                       <button
                         type="button"
-                        onClick={() => setSelectedEvent(event)}
+                        onClick={() => {
+                          setEventQueue(events);
+                          setSelectedEvent(event);
+                        }}
                         title={headline}
                         className="max-w-full text-left font-medium text-ink before:absolute before:inset-0 @max-xl:line-clamp-2 @xl:truncate"
                       >

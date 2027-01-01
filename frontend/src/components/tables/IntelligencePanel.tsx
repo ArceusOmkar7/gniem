@@ -15,7 +15,7 @@ import { RegionalDossier } from './RegionalDossier';
  * country table, so nothing else on the page moves; on phones it covers the page.
  */
 export const IntelligencePanel = () => {
-  const { selectedEvent, setSelectedEvent, selectedCountry, setSelectedCountry, scope, dateRange } = useStore();
+  const { selectedEvent, setSelectedEvent, selectedCountry, setSelectedCountry, scope, dateRange, eventQueue } = useStore();
   const { nameOf } = useCountries();
   const { threats } = useThreats();
   const scrollRef = useRef<HTMLDivElement>(null);
@@ -57,11 +57,15 @@ export const IntelligencePanel = () => {
 
   if (!open) return null;
 
-  const rank = selectedEvent ? -1 : (threats ?? []).findIndex((entry) => entry.country_code === selectedCountry);
+  const position = selectedEvent
+    ? eventQueue.findIndex((event) => event.global_event_id === selectedEvent.global_event_id)
+    : (threats ?? []).findIndex((entry) => entry.country_code === selectedCountry);
+  const count = selectedEvent ? eventQueue.length : threats?.length ?? 0;
   const step = (by: number) => {
-    const next = threats?.[rank + by];
-    if (next) openCountry(next.country_code);
+    if (selectedEvent) setSelectedEvent(eventQueue[position + by]);
+    else if (threats) openCountry(threats[position + by].country_code);
   };
+  const noun = selectedEvent ? 'event' : 'country';
   const eventCountry = selectedEvent?.action_geo_country_code;
 
   return (
@@ -80,15 +84,16 @@ export const IntelligencePanel = () => {
           <ArrowLeft size={15} className="shrink-0" />
           {parent ? <CountryName display={nameOf(parent)} code={parent} /> : 'All countries'}
         </button>
-        {rank >= 0 && threats && (
-          <div className="flex items-center text-xs text-ink-3 tabular-nums">
+        {position >= 0 && (
+          <div className="flex items-center text-xs whitespace-nowrap text-ink-3 tabular-nums">
             <span className="mr-1">
-              {rank + 1} of {threats.length} by threat
+              {position + 1} of {count}
+              {!selectedEvent && ' by threat'}
             </span>
-            <button type="button" onClick={() => step(-1)} disabled={rank === 0} className="icon-button disabled:opacity-35" aria-label="Previous country">
+            <button type="button" onClick={() => step(-1)} disabled={position === 0} className="icon-button disabled:opacity-35" aria-label={`Previous ${noun}`}>
               <ChevronUp size={16} />
             </button>
-            <button type="button" onClick={() => step(1)} disabled={rank === threats.length - 1} className="icon-button disabled:opacity-35" aria-label="Next country">
+            <button type="button" onClick={() => step(1)} disabled={position === count - 1} className="icon-button disabled:opacity-35" aria-label={`Next ${noun}`}>
               <ChevronDown size={16} />
             </button>
           </div>

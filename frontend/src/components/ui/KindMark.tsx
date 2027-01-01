@@ -1,7 +1,7 @@
 /** Conflict, neutral or cooperative. Shape says it as well as colour, the same way everywhere. */
 // eslint-disable-next-line react-refresh/only-export-components -- the vocabulary belongs with its mark
 export const KINDS = {
-  conflict: { label: 'Conflict', mark: 'rotate-45 rounded-[1.5px] bg-conflict' },
+  conflict: { label: 'Conflict', mark: 'rotate-45 rounded-[1.5px] bg-conflict-fill' },
   neutral: { label: 'Neutral', mark: 'rounded-[1.5px] bg-neutral scale-90' },
   cooperative: { label: 'Cooperative', mark: 'rounded-full bg-coop' },
 };

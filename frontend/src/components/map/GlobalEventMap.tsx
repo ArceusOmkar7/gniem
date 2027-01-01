@@ -75,7 +75,7 @@ function snapBBox(
 const isValidBBox = (bbox: BBox) => !Object.values(bbox).some((value) => Number.isNaN(value));
 
 const frameWorld = (map: MapRef | null, projection: 'globe' | 'mercator') => {
-  if (projection === 'globe') map?.jumpTo({ center: [20, 20], zoom: 2 });
+  if (projection === 'globe') map?.jumpTo({ center: [20, 20], zoom: 1.8 });
   else map?.jumpTo(worldView(map.getContainer().clientWidth));
 };
 

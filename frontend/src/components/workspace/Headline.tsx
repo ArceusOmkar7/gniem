@@ -2,6 +2,8 @@
 import type { ReactNode } from 'react';
 import { useQuery } from '@tanstack/react-query';
 
+import { useDailyTrend } from '../../hooks/useDailyTrend';
+import { useUnusualFilter } from '../../hooks/useUnusualFilter';
 import { usePreviousPulse, usePulse } from '../../hooks/usePulse';
 import { useDeltas, useThreats } from '../../hooks/useThreats';
 import { useUnusualActivity } from '../../hooks/useUnusualActivity';
@@ -41,6 +43,8 @@ export const Headline = ({ themeCategory, filterLabel }: { themeCategory: string
   const { previous, days } = usePreviousPulse(themeCategory);
   const { threats, byCode } = useThreats();
   const { isCurrent } = useDateWindow();
+  const flagged = useUnusualFilter();
+  const { data: trend } = useDailyTrend(themeCategory);
   const deltas = useDeltas();
   const { countries: unusual } = useUnusualActivity();
 
@@ -75,6 +79,10 @@ export const Headline = ({ themeCategory, filterLabel }: { themeCategory: string
   });
   const topics = [...new Set((stats.data?.top_themes ?? []).map((theme: { name: string }) => cleanGkgTheme(theme.name).toLowerCase()))].slice(0, 3);
   const span = days === 1 ? 'vs prior day' : days === 7 ? 'vs prior week' : `vs prior ${days} days`;
+  const flaggedTotals = (trend?.data ?? []).reduce(
+    (sum, day) => ({ total: sum.total + day.total, conflict: sum.conflict + day.conflict }),
+    { total: 0, conflict: 0 }
+  );
   const eventChange =
     pulse && previous?.total_events_today
       ? (pulse.total_events_today - previous.total_events_today) / previous.total_events_today
@@ -100,6 +108,15 @@ export const Headline = ({ themeCategory, filterLabel }: { themeCategory: string
               <>is seeing {spikeText}.</>
             ) : (
               <>{isCurrent ? 'is' : 'was'} in {(pulse?.total_events_today ?? 0).toLocaleString()} events.</>
+            )}
+          </>
+        ) : flagged ? (
+          <>
+            <Num>{flagged.length}</Num> {flagged.length === 1 ? 'country is' : 'countries are'} unusual today.{' '}
+            {spike && (
+              <>
+                {country(spike.code, spike.display)} stands out most, with {spikeText}.
+              </>
             )}
           </>
         ) : subject && filterLabel && pulse?.most_active_country ? (
@@ -129,6 +146,23 @@ export const Headline = ({ themeCategory, filterLabel }: { themeCategory: string
           <span className="skeleton block h-6 w-3/4" />
         )}
       </p>
+      {flagged ? (
+        <dl className="flex shrink-0 gap-5 max-sm:gap-4">
+          <Figure className="sm:w-34" label="Their events" value={flaggedTotals.total.toLocaleString()} note="in this range" />
+          <Figure
+            className="sm:w-22"
+            label="Conflict share"
+            value={flaggedTotals.total ? formatPercent(flaggedTotals.conflict / flaggedTotals.total, 0) : '–'}
+            note="of their events"
+          />
+          <Figure
+            className="sm:w-24"
+            label="Of the world"
+            value={pulse ? formatPercent(flaggedTotals.total / Math.max(1, pulse.total_events_today), 0) : '–'}
+            note="of all events"
+          />
+        </dl>
+      ) : (
       <dl className="flex shrink-0 gap-5 max-sm:gap-4">
         <Figure
           className="sm:w-34"
@@ -157,6 +191,7 @@ export const Headline = ({ themeCategory, filterLabel }: { themeCategory: string
           note={pulse?.avg_global_tone != null ? toneLabel(pulse.avg_global_tone) : 'of the coverage'}
         />
       </dl>
+      )}
     </section>
   );
 };

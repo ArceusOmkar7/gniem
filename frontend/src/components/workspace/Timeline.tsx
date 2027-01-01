@@ -102,6 +102,7 @@ export const Timeline = ({ themeCategory, className = '' }: { themeCategory: str
           {data && (
             <>
               <span>
+                <span className="mr-1.5 inline-block size-2 rounded-[2px] bg-accent" />
                 <b className="font-medium text-ink-2">{summary.total.toLocaleString()}</b> events
               </span>
               {summary.conflict < summary.total && <span className="ml-3">
@@ -114,7 +115,7 @@ export const Timeline = ({ themeCategory, className = '' }: { themeCategory: str
             </>
           )}
         </p>
-        <div role="group" aria-label="Quick ranges" className="mb-1 flex shrink-0 gap-0.5 rounded-control bg-well p-0.5 ring-1 ring-line ring-inset max-sm:w-full">
+        <div role="group" aria-label="Quick ranges" className="mb-1 flex shrink-0 gap-0.5 rounded-control bg-well p-0.5 ring-1 ring-edge ring-inset max-sm:w-full">
           {DATE_PRESETS.map((preset) => (
             <button
               key={preset.label}
@@ -133,7 +134,7 @@ export const Timeline = ({ themeCategory, className = '' }: { themeCategory: str
       {isError ? (
         <p className="flex h-18 items-center text-xs text-ink-3">Daily counts didn’t load. They will retry on the next refresh.</p>
       ) : (
-        <div className="relative pl-8">
+        <div className="relative pr-1 pl-8 max-sm:mt-3">
         <div className="absolute top-0 bottom-4 left-0 flex flex-col justify-between text-[0.6875rem] leading-none text-ink-3 tabular-nums" aria-hidden="true">
           <span title="Busiest day">{data ? formatCompact(peak) : ''}</span>
           <span>{data ? 0 : ''}</span>
@@ -158,11 +159,11 @@ export const Timeline = ({ themeCategory, className = '' }: { themeCategory: str
                 <div key={day.date || i} className="flex h-full flex-1 items-end px-px">
                   <div
                     className={`flex w-full flex-col justify-end overflow-hidden rounded-t-[2px] transition-opacity duration-150 ${
-                      active ? '' : hovered === i ? 'opacity-85' : 'opacity-60'
+                      active ? '' : hovered === i ? 'opacity-65' : 'opacity-40'
                     }`}
                     style={{ height: `${(day.total / peak) * 100}%` }}
                   >
-                    <div className={`flex-1 ${active ? 'bg-accent' : 'bg-ink-3'}`} />
+                    <div className="flex-1 bg-accent" />
                     <div className="bg-conflict-fill" style={{ height: `${day.total ? (day.conflict / day.total) * 100 : 0}%` }} />
                   </div>
                 </div>

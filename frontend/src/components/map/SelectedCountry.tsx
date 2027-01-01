@@ -1,8 +1,13 @@
 import { Layer, Source } from 'react-map-gl/mapbox';
 
+import type { ExpressionSpecification } from 'mapbox-gl';
+
 import { useStore } from '../../store/useStore';
 import { useCountries } from '../../hooks/useCountries';
 import { mapPalette } from '../../lib/mapStyle';
+
+/** The tileset repeats disputed areas per worldview; this is the one Mapbox's base style uses. */
+const ONE_VIEW: ExpressionSpecification = ['any', ['==', ['get', 'worldview'], 'all'], ['in', 'US', ['get', 'worldview']]];
 
 /**
  * Outlines the country whose dossier is open and tints the one under the pointer. Boundaries come from Mapbox's own
@@ -23,7 +28,7 @@ export const SelectedCountry = () => {
         type="fill"
         source-layer="country_boundaries"
         beforeId="road-label-simple"
-        filter={['in', ['get', 'name_en'], ['literal', lit]]}
+        filter={['all', ONE_VIEW, ['in', ['get', 'name_en'], ['literal', lit]]]}
         paint={{ 'fill-color': ink, 'fill-opacity': 0.12 }}
       />
       <Layer
@@ -31,8 +36,8 @@ export const SelectedCountry = () => {
         type="line"
         source-layer="country_boundaries"
         beforeId="road-label-simple"
-        filter={['==', ['get', 'name_en'], name]}
-        paint={{ 'line-color': ink, 'line-width': 1.25 }}
+        filter={['all', ONE_VIEW, ['==', ['get', 'name_en'], name]]}
+        paint={{ 'line-color': ink, 'line-width': 1 }}
       />
     </Source>
   );

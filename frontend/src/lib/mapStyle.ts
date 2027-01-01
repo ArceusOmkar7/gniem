@@ -28,7 +28,7 @@ const DARK: MapPalette = {
   land: '#463c32',
   water: '#1b302d',
   space: '#1a1613',
-  ramp: ['#8f68c0', '#b86cc4', '#e07fb0', '#fbb89a', '#fff3d6'],
+  ramp: ['#a8658f', '#cf7092', '#ee8d80', '#fbc18a', '#fff3d6'],
   volume: '#6fcdb7',
   quiet: '#b9a78f',
   conflict: '#f0705f',
@@ -84,7 +84,7 @@ export function heatmapPaint(isDark: boolean): NonNullable<HeatmapLayerSpecifica
   const alphas = [0.5, 0.72, 0.82, 0.92, 0.97];
   return {
     'heatmap-weight': WEIGHT,
-    'heatmap-intensity': ['interpolate', ['linear'], ['zoom'], 0, 0.3, 1, 0.42, 2, 0.55, 4, 0.9, 9, 1.4],
+    'heatmap-intensity': ['interpolate', ['linear'], ['zoom'], 0, 0.3, 1, 0.36, 2, 0.55, 4, 0.9, 9, 1.4],
     'heatmap-radius': ['interpolate', ['linear'], ['zoom'], 0, 10, 1, 15, 3, 24, 6, 28, 9, 34],
     'heatmap-color': [
       'interpolate', ['linear'], ['heatmap-density'],
@@ -296,12 +296,11 @@ export function tuneBasemap(map: MapboxMap, isDark: boolean): boolean {
     map.setPaintProperty(id, 'text-halo-width', 1.75);
   }
   map.setFog({
-    color: space,
+    // Transparent, so the globe's edge never dims a marker's colour.
+    color: withAlpha(space, 0),
     'high-color': space,
     'space-color': space,
     'horizon-blend': 0.015,
-    // Pushed out so the globe's edge never dims a marker's colour.
-    range: [18, 20],
     'star-intensity': 0,
   });
   return true;

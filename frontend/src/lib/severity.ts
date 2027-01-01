@@ -35,3 +35,13 @@ export function signText(value: number | null | undefined): string {
   if (!value) return 'text-ink';
   return value < 0 ? 'text-conflict' : 'text-good';
 }
+
+/** The three parts of a threat score in points, as the backend's compute_risk_score adds them up. */
+export function threatParts(conflictRatio: number, goldstein: number | null | undefined, tone: number | null | undefined) {
+  const clamp = (value: number) => Math.max(0, Math.min(1, value));
+  return {
+    conflict: { points: clamp(conflictRatio) * 40, of: 40 },
+    goldstein: { points: clamp((10 - (goldstein ?? 0)) / 20) * 35, of: 35 },
+    tone: { points: clamp((30 - (tone ?? 0)) / 60) * 25, of: 25 },
+  };
+}

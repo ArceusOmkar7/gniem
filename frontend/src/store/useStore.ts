@@ -10,6 +10,9 @@ interface DashboardState {
   selectedEventId: number | null;
   selectedEvent: Event | null;
   setSelectedEvent: (event: Event | null) => void;
+  /** The list an event was opened from, for stepping through it. */
+  eventQueue: Event[];
+  setEventQueue: (events: Event[]) => void;
   selectedCountry: string | null;
   setSelectedCountry: (countryCode: string | null) => void;
   /** Country the lists are narrowed to. Survives opening one of its events. */
@@ -74,6 +77,8 @@ export const useStore = create<DashboardState>((set) => ({
   
   selectedEventId: null,
   selectedEvent: null,
+  eventQueue: [],
+  setEventQueue: (eventQueue) => set({ eventQueue }),
   scope: null,
   hoveredCountry: null,
   setHoveredCountry: (hoveredCountry) => set({ hoveredCountry }),

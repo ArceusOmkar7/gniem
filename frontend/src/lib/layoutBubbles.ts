@@ -26,10 +26,18 @@ const MISSED_COST = 60;
 const CONFUSING_COST = 90;
 
 const LINE_HEIGHT = 14;
-const CHAR_WIDTH = 6.1;
+const pen = typeof document === 'undefined' ? null : document.createElement('canvas').getContext('2d');
+/** Measured in the font the map draws with, so lines really do clear the names. */
+const textWidth = (name: string) => {
+  if (!pen) return name.length * 6.5;
+  pen.font = '500 11.5px "Inter Variable", sans-serif';
+  return pen.measureText(name).width + 3;
+};
 const LABEL_GAP = 6;
 /** How far from its bubble a label may sit. Past the first distance it gets a leader line. */
 const DISTANCES = [0, 10, 18, 26, 34];
+const NEAR = 18;
+const BUSY = 400;
 const DIRECTIONS = [0, 180, 90, 270, 45, 135, 315, 225, 20, 160, 200, 340, 65, 115, 245, 295].map((degrees) => (degrees * Math.PI) / 180);
 
 const LEFT_FIRST = DIRECTIONS.map((angle) => Math.PI - angle);
@@ -56,7 +64,7 @@ export function flatProjection(zoom: number): Projection {
   };
 }
 
-const GLOBE_LIMIT = Math.cos(66 * RAD);
+const GLOBE_LIMIT = Math.cos(60 * RAD);
 
 export function globeProjection(zoom: number, [lon0, lat0]: [number, number]): Projection {
   const radius = (TILE * 2 ** zoom) / (2 * Math.PI) / Math.cos(lat0 * RAD);
@@ -137,8 +145,6 @@ type Options = {
   reserved?: Reserved[];
   /** Names only, each beside its country's centre, for use over the heatmap. */
   namesOnly?: boolean;
-  /** Leaves out low-threat countries that can't be named at this size. */
-  declutter?: boolean;
 };
 type Layout = {
   bubbles: FeatureCollection<Point, CountryBubble>;
@@ -159,6 +165,7 @@ export type Reserved = { corner: 'top-left' | 'bottom-left'; width: number; heig
 const CLEARANCE = 5;
 /** With a leader line, this much room from other markers is enough to avoid doubt. */
 const CLEAR_OF_OTHERS = 13;
+const CLEAR_OF_SILENT = 24;
 
 /**
  * @param zoom sizes the bubbles; `map` decides where they go.
@@ -171,7 +178,6 @@ export function layoutBubbles(
     bounds,
     reserved = [],
     namesOnly = false,
-    declutter = false,
   }: Options = {}
 ): Layout {
   // Labels stay inside the frame when the caller knows what it is.
@@ -191,19 +197,16 @@ export function layoutBubbles(
           bottom: corner === 'top-left' ? topLeft.y + height : bottomRight.y,
         }))
       : [];
-  const covered = ({ x, y }: Pixel) =>
-    corners.some((box) => x > box.left && x < box.right && y > box.top && y < box.bottom);
-
-  const nodes = data.features
+    const nodes = data.features
     .map((feature) => {
       if (!namesOnly || feature.properties.code !== CANADA.code) return feature;
       return { ...feature, geometry: { ...feature.geometry, coordinates: CANADA.middle } };
     })
-    .filter(({ geometry }) => map.shows(geometry.coordinates) && !covered(map.to(geometry.coordinates)))
+    .filter(({ geometry }) => map.shows(geometry.coordinates))
     .map((feature) => {
       const home = map.to(feature.geometry.coordinates);
       const { total, unusual } = feature.properties;
-      const r = namesOnly ? 3 : countryRadius(total, zoom) + (unusual ? UNUSUAL_RING : 0);
+      const r = namesOnly ? 8 : countryRadius(total, zoom) + (unusual ? UNUSUAL_RING : 0);
       return { props: feature.properties, home, ...home, r };
     });
 
@@ -234,7 +237,7 @@ export function layoutBubbles(
   }
 
   type Node = (typeof nodes)[number];
-  const place = (order: Node[], directions: number[]) => {
+  const place = (order: Node[], directions: number[], silent: Set<Node>) => {
     const leaders: Feature<LineString, Leader>[] = [];
     // Mapbox's attribution button occupies the bottom-right corner.
     const placed: Box[] = bottomRight
@@ -247,13 +250,16 @@ export function layoutBubbles(
     let confusion = 0;
 
     for (const node of order) {
-      const width = node.props.name.length * CHAR_WIDTH;
+      const width = textWidth(node.props.name);
 
       // A marker outside the frame needs no name, and its line would lead nowhere.
       if (leavesFrame({ left: node.x, right: node.x, top: node.y, bottom: node.y })) continue;
 
+      if (silent.has(node)) continue;
       const before = labels.length;
       placement: for (const tolerant of standsOut(node.props) ? [false, true] : [false]) for (const distance of DISTANCES) {
+        // Only names that matter may travel far; a small, quiet one goes without until the map is closer.
+        if (distance > NEAR && !standsOut(node.props) && node.props.total < BUSY) break;
         for (const angle of directions) {
           const cos = Math.cos(angle);
           const reach = node.r + LABEL_GAP + distance;
@@ -267,7 +273,8 @@ export function layoutBubbles(
           if (leavesFrame(box)) continue;
           if (placed.some((other) => boxesOverlap(box, other)) || nodes.some((other) => other !== node && boxHitsCircle(box, other, CLEARANCE)))
             continue;
-          // A name must not look as if it belongs to some other marker.
+          // A name must not look as if it belongs to some other marker, least of all one without a name.
+          if (nodes.some((other) => other !== node && silent.has(other) && boxHitsCircle(box, other, CLEAR_OF_SILENT))) continue;
           const confusing = nodes.some((other) => other !== node && boxHitsCircle(box, other, Math.min(LABEL_GAP + distance + 1, CLEAR_OF_OTHERS)));
           if (confusing && !tolerant) continue;
           if (drawn.some(([from, to]) => segmentHitsBox(from, to, box))) continue;
@@ -304,28 +311,29 @@ export function layoutBubbles(
 
   // A name that found no room goes first on the next try; the tidiest map wins.
   let order = [...nodes].sort((a, b) => priority(b.props) - priority(a.props));
-  let best = place(order, DIRECTIONS);
-  let missed = best.missed;
   const random = seeded();
-  for (let attempt = 0; attempt < RETRIES && best.cost > 0; attempt++) {
-    const failed = missed;
-    // Names that failed go first. The rest swap places now and then, to get out of dead ends.
-    order = [...failed, ...order.filter((node) => !failed.includes(node))];
-    for (let swap = 0; swap < attempt % 4; swap++) {
-      const a = Math.floor(random() * order.length);
-      const b = Math.floor(random() * order.length);
-      [order[a], order[b]] = [order[b], order[a]];
+  const search = (silent: Set<Node>) => {
+    let best = place(order, DIRECTIONS, silent);
+    let missed = best.missed;
+    for (let attempt = 0; attempt < RETRIES && best.cost > 0; attempt++) {
+      const failed = missed;
+      // Names that failed go first. The rest swap places now and then, to get out of dead ends.
+      order = [...failed, ...order.filter((node) => !failed.includes(node))];
+      for (let swap = 0; swap < attempt % 4; swap++) {
+        const a = Math.floor(random() * order.length);
+        const b = Math.floor(random() * order.length);
+        [order[a], order[b]] = [order[b], order[a]];
+      }
+      const next = place(order, attempt % 3 === 2 ? LEFT_FIRST : DIRECTIONS, silent);
+      if (next.cost < best.cost) best = next;
+      missed = next.missed;
     }
-    const next = place(order, attempt % 3 === 2 ? LEFT_FIRST : DIRECTIONS);
-    if (next.cost < best.cost) best = next;
-    missed = next.missed;
-  }
-  // On a small map, a quiet country whose name has no room waits for the next zoom level.
-  const quiet = new Set(best.missed.filter(({ props }) => !standsOut(props)).map(({ props }) => props.code));
-  if (declutter && quiet.size > 0) {
-    const features = data.features.filter((feature) => !quiet.has(feature.properties.code));
-    return layoutBubbles({ ...data, features }, map, zoom, { bounds, reserved, namesOnly, declutter });
-  }
+    return best;
+  };
+  // Once it is clear which quiet countries stay unnamed, settle the others around them.
+  const first = search(new Set());
+  const silent = new Set(first.missed.filter(({ props }) => !standsOut(props)));
+  const best = silent.size > 0 ? search(silent) : first;
   const { labels, leaders } = best;
 
   const collection = <F,>(features: F[]) => ({ type: 'FeatureCollection' as const, features });
