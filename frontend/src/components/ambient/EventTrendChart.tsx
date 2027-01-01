@@ -86,7 +86,7 @@ export const EventTrendChart = ({
                   stroke={s.color}
                   strokeWidth={2}
                   fill={s.color}
-                  fillOpacity={0.18}
+                  fillOpacity={s.key === 'conflict' ? 0.28 : 0}
                   dot={showDots ? { r: 2.5, fill: s.color, strokeWidth: 0, fillOpacity: 1 } : false}
                   activeDot={{ r: 3.5, fill: s.color, stroke: 'var(--color-panel)', strokeWidth: 2 }}
                   isAnimationActive={false}

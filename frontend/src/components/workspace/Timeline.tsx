@@ -90,6 +90,8 @@ export const Timeline = ({ themeCategory, className = '' }: { themeCategory: str
   };
 
   const span = to - from + 1;
+  const onlyConflict = summary.total > 0 && summary.conflict === summary.total;
+  const conflictShare = summary.total ? summary.conflict / summary.total : 0;
   const showsDay = hovered != null && !draft;
 
   return (
@@ -102,16 +104,18 @@ export const Timeline = ({ themeCategory, className = '' }: { themeCategory: str
           {data && (
             <>
               <span>
-                <span className="mr-1.5 inline-block size-2 rounded-[2px] bg-accent" />
-                <b className="font-medium text-ink-2">{summary.total.toLocaleString()}</b> events
+                <b className="font-medium text-ink-2">{summary.total.toLocaleString()}</b> {onlyConflict ? 'conflict events' : 'events'}
               </span>
-              {summary.conflict < summary.total && <span className="ml-3">
-                <span className="mr-1.5 inline-block size-2 rounded-[2px] bg-conflict-fill" />
-                <b className="font-medium text-ink-2">
-                  {summary.total ? formatPercent(summary.conflict / summary.total, 0) : '–'}
-                </b>{' '}
-                conflict
-              </span>}
+              {!onlyConflict &&
+                [
+                  { label: 'conflict', color: 'bg-conflict-fill', share: conflictShare },
+                  { label: 'other', color: 'bg-accent', share: 1 - conflictShare },
+                ].map((part) => (
+                  <span key={part.label} className="ml-3">
+                    <span className={`mr-1.5 inline-block size-2 rounded-[2px] ${part.color}`} />
+                    <b className="font-medium text-ink-2">{summary.total ? formatPercent(part.share, 0) : '–'}</b> {part.label}
+                  </span>
+                ))}
             </>
           )}
         </p>
@@ -135,7 +139,7 @@ export const Timeline = ({ themeCategory, className = '' }: { themeCategory: str
         <p className="flex h-18 items-center text-xs text-ink-3">Daily counts didn’t load. They will retry on the next refresh.</p>
       ) : (
         <div className="relative pr-1 pl-8 max-sm:mt-3">
-        <div className="absolute top-0 bottom-4 left-0 flex flex-col justify-between text-[0.6875rem] leading-none text-ink-3 tabular-nums" aria-hidden="true">
+        <div className="absolute top-0 bottom-4 left-0 flex flex-col justify-between text-xs leading-none text-ink-3 tabular-nums" aria-hidden="true">
           <span title="Busiest day">{data ? formatCompact(peak) : ''}</span>
           <span>{data ? 0 : ''}</span>
         </div>
@@ -196,7 +200,7 @@ export const Timeline = ({ themeCategory, className = '' }: { themeCategory: str
             </div>
           )}
 
-          <div className="pointer-events-none absolute inset-x-0 bottom-0 h-3 text-[0.6875rem] leading-3 text-ink-3 tabular-nums" aria-hidden="true">
+          <div className="pointer-events-none absolute inset-x-0 bottom-0 h-3 text-xs leading-3 text-ink-3 tabular-nums" aria-hidden="true">
             {days.slice(first).map((day, offset) => {
               const i = first + offset;
               return (last - i) % LABEL_EVERY === 0 ? (

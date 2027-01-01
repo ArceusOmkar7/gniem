@@ -163,7 +163,11 @@ export const RegionalDossier = ({ countryCode }: { countryCode: string }) => {
           <>
             <div className="flex items-baseline gap-2.5">
               <span className="text-4xl leading-none font-semibold tracking-[-0.03em] text-ink tabular-nums">{risk.score}</span>
-              <span className={`rounded-control px-2 py-0.5 text-ui font-semibold ${severity.text} ${severity.pill}`}>
+              <span
+                className={`rounded-control px-2 py-0.5 text-ui font-semibold ${
+                  risk.score > 70 ? 'bg-conflict text-panel' : `${severity.text} ${severity.pill}`
+                }`}
+              >
                 {severity.label}
               </span>
               <span className="ml-auto text-right text-xs text-ink-2">
@@ -174,17 +178,6 @@ export const RegionalDossier = ({ countryCode }: { countryCode: string }) => {
                   </span>
                 )}
               </span>
-            </div>
-            <div className="relative mt-4 h-1.5 rounded-full bg-raised">
-              <div className={`h-full rounded-full ${severity.bg}`} style={{ width: `${risk.score}%` }} />
-              {[51, 71].map((cut) => (
-                <span
-                  key={cut}
-                  title={cut === 51 ? 'Elevated from 51' : 'Critical from 71'}
-                  className="absolute -inset-y-0.5 w-0.5 bg-panel"
-                  style={{ left: `${cut}%` }}
-                />
-              ))}
             </div>
             <dl className="mt-4 grid grid-cols-3 gap-4">
               {[
@@ -199,8 +192,16 @@ export const RegionalDossier = ({ countryCode }: { countryCode: string }) => {
                 <div key={label}>
                   <dt className="text-xs text-ink-3">{label}</dt>
                   <dd className="mt-0.5 text-sm font-medium text-ink tabular-nums">{value}</dd>
-                  <dd className="text-xs text-ink-3 tabular-nums">
-                    adds {Math.round(part.points)} of {part.of}
+                  <dd className="mt-1.5">
+                    <span className="block h-1 rounded-full bg-raised">
+                      <span
+                        className={`block h-full rounded-full ${severity.bg}`}
+                        style={{ width: `${(part.points / part.of) * 100}%` }}
+                      />
+                    </span>
+                    <span className="mt-1 block text-xs text-ink-3 tabular-nums">
+                      {Math.round(part.points)} of {part.of} points
+                    </span>
                   </dd>
                 </div>
               ))}

@@ -4,23 +4,22 @@ import type { MapMouseEvent, MapRef, ViewState } from 'react-map-gl/mapbox';
 import { Globe } from 'lucide-react';
 
 import { useCountryBubbles, type CountryBubble } from '../../hooks/useCountryBubbles';
-import { useDateWindow } from '../../hooks/useDateWindow';
 import { useStore } from '../../store/useStore';
-import { COUNTRY_MAX_ZOOM, MAP_FONT, countryRadius, mapPalette, showBaseCountryLabels, tuneBasemap, overviewView } from '../../lib/mapStyle';
-import { UnusualMark } from '../ui/UnusualTag';
+import { COUNTRY_MAX_ZOOM, MAP_FONT, mapPalette, showBaseCountryLabels, tuneBasemap, overviewView } from '../../lib/mapStyle';
 import { BubbleTooltip, type HoveredBubble } from './BubbleTooltip';
 import type { Bounds, Reserved } from '../../lib/layoutBubbles';
 import { COUNTRY_BUBBLE_LAYER, CountryBubbles } from './CountryBubbles';
+import { CountryKey } from './MapLegend';
 import { MapUnavailable } from './MapUnavailable';
 import { SelectedCountry } from './SelectedCountry';
 
 const TOKEN = import.meta.env.VITE_MAPBOX_ACCESS_TOKEN;
 const HAS_TOKEN = typeof TOKEN === 'string' && TOKEN.trim().length > 0;
 const FOCUS_ZOOM = 3;
-/** Overlay corners in px: the key, Mapbox's logo with the size scale, and the whole top strip once a button joins the key. */
-const LOGO: Reserved = { corner: 'bottom-left', width: 262, height: 36 };
-const KEY: Reserved[] = [{ corner: 'top-left', width: 404, height: 50 }, LOGO];
-const STRIP: Reserved[] = [{ corner: 'top-left', width: 4000, height: 50 }, LOGO];
+/** Overlay corners in px: the key, Mapbox's logo, and the button that joins them over a close-up. */
+const LOGO: Reserved = { corner: 'bottom-left', width: 104, height: 36 };
+const KEY: Reserved[] = [{ corner: 'top-left', width: 156, height: 152 }, LOGO];
+const WITH_BUTTON: Reserved[] = [...KEY, { corner: 'top-right', width: 210, height: 50 }];
 
 type MinimalEventMapProps = {
   themeCategory: string | null;
@@ -30,7 +29,6 @@ type MinimalEventMapProps = {
 export const MinimalEventMap = ({ themeCategory, className = '' }: MinimalEventMapProps) => {
   const { selectedCountry, setSelectedCountry, setSelectedEvent, isDarkTheme } = useStore();
   const bubbles = useCountryBubbles(themeCategory, HAS_TOKEN);
-  const { isCurrent } = useDateWindow();
   const mapRef = useRef<MapRef>(null);
   const movedView = useRef<ViewState | null>(null);
   const [hovered, setHovered] = useState<HoveredBubble | null>(null);
@@ -89,12 +87,6 @@ export const MinimalEventMap = ({ themeCategory, className = '' }: MinimalEventM
     setHovered(bubble?.properties ? { ...(bubble.properties as CountryBubble), x: event.point.x, y: event.point.y } : null);
   };
 
-  const keys = [
-    { label: 'Critical', range: '71+', color: palette.conflict },
-    { label: 'Elevated', range: '51+', color: palette.elevated },
-    { label: 'Lower', range: '', color: palette.quiet },
-  ];
-
   return (
     <section aria-label="Events per country" className={`relative min-w-0 overflow-hidden ${className}`}>
         {!HAS_TOKEN ? (
@@ -135,54 +127,17 @@ export const MinimalEventMap = ({ themeCategory, className = '' }: MinimalEventM
             <NavigationControl position="top-right" showCompass={false} />
             <AttributionControl compact />
             <SelectedCountry />
-            <CountryBubbles data={bubbles} zoom={zoom} bounds={bounds} reserved={focused ? STRIP : KEY} />
+            <CountryBubbles data={bubbles} zoom={zoom} bounds={bounds} reserved={focused ? WITH_BUTTON : KEY} />
           </Map>
         )}
         <BubbleTooltip hovered={hovered} />
-        {HAS_TOKEN && (
-          <p className="absolute bottom-2 left-27 z-10 flex h-7 items-center gap-2.5 text-xs text-ink-2 tabular-nums max-xl:hidden">
-            {[100, 1000].map((size) => (
-              <span key={size} className="flex items-center gap-1.5">
-                <span
-                  className="rounded-full"
-                  style={{ background: palette.quiet, width: countryRadius(size, zoom) * 2, height: countryRadius(size, zoom) * 2 }}
-                />
-                {size.toLocaleString()}
-              </span>
-            ))}
-            events
-          </p>
-        )}
         {focused && (
           <button type="button" onClick={() => setWorldFor(selectedCountry)} className="control absolute top-3 right-14 z-10">
             <Globe size={13} />
             Show the world
           </button>
         )}
-        <div className="absolute top-3 left-3 z-10">
-          {HAS_TOKEN && (
-            <ul className="flex h-8 items-center gap-x-4 rounded-control border border-line bg-panel px-3 text-xs text-ink-2">
-              {keys.map((key) => (
-                <li key={key.label} className="flex items-center gap-1.5">
-                  <span
-                    className={`size-2.5 rounded-full ${
-                      key.label === 'Critical' ? 'ring-2 ring-ink' : key.label === 'Elevated' ? 'ring-1 ring-ink' : ''
-                    }`}
-                    style={{ background: key.color }}
-                  />
-                  {key.label}
-                  {key.range && <span className="-ml-0.5 text-ink-3 tabular-nums">{key.range}</span>}
-                </li>
-              ))}
-              {isCurrent && (
-                <li className="flex items-center gap-1.5">
-                  <UnusualMark />
-                  Unusual
-                </li>
-              )}
-            </ul>
-          )}
-        </div>
+        {HAS_TOKEN && <CountryKey zoom={zoom} className="absolute top-3 left-3 z-10" />}
     </section>
   );
 };

@@ -9,6 +9,35 @@ const Swatch = ({ color, diameter }: { color: string; diameter: number }) => (
   <span className="block shrink-0 rounded-full" style={{ width: diameter, height: diameter, background: color }} />
 );
 
+/** Countries below 51: see-through, so they never compete with the solid ones. */
+const QuietSwatch = () => <span className="block size-2.5 rounded-full border-[1.5px] border-quiet bg-quiet/38" />;
+/** Hollow, so the scale can't be mistaken for a marker. */
+const SizeSwatch = ({ diameter }: { diameter: number }) => (
+  <span className="block shrink-0 rounded-full border border-ink-3" style={{ width: diameter, height: diameter }} />
+);
+
+/** One key for country bubbles, on both maps. Narrow enough to sit over open ocean. */
+export const CountryKey = ({ zoom, className = '' }: { zoom: number; className?: string }) => {
+  const { isDarkTheme } = useStore();
+  const { isCurrent } = useDateWindow();
+  const palette = mapPalette(isDarkTheme);
+  const range = (text: string) => <span className="ml-auto pl-2 text-ink-3 tabular-nums">{text}</span>;
+  return (
+    <ul className={`flex w-34 flex-col gap-1.5 rounded-control border border-line bg-panel px-2.5 py-2 ${className}`}>
+      <Key mark={<span className="rounded-full ring-2 ring-ink"><Swatch color={palette.conflict} diameter={9} /></span>}>Critical {range('71+')}</Key>
+      <Key mark={<span className="rounded-full ring-1 ring-ink"><Swatch color={palette.elevated} diameter={9} /></span>}>Elevated {range('51+')}</Key>
+      <Key mark={<QuietSwatch />}>Lower</Key>
+      {isCurrent && <Key mark={<UnusualMark />}>Unusual</Key>}
+      <li className="mt-0.5 flex items-center gap-1.5 border-t border-line pt-2 text-xs text-ink-3 tabular-nums">
+        <span className="flex min-w-4 shrink-0 justify-center">
+          <SizeSwatch diameter={countryRadius(1000, zoom) * 2} />
+        </span>
+        1,000 events
+      </li>
+    </ul>
+  );
+};
+
 const Sizes = ({ sizes, radius, color }: { sizes: number[]; radius: (n: number) => number; color: string }) => (
   <div className="mt-3 flex items-end justify-between px-1 max-sm:hidden">
     {sizes.map((size) => (
@@ -22,7 +51,7 @@ const Sizes = ({ sizes, radius, color }: { sizes: number[]; radius: (n: number) 
 
 const Key = ({ mark, children }: { mark: ReactNode; children: ReactNode }) => (
   <li className="flex items-center gap-1.5 text-xs text-ink-2">
-    <span className="flex w-4 justify-center">{mark}</span>
+    <span className="flex w-4 shrink-0 justify-center">{mark}</span>
     {children}
   </li>
 );
@@ -34,7 +63,6 @@ const Keys = ({ children }: { children: ReactNode }) => (
 /** Always describes what is on screen: countries, areas, single events or density. */
 export const MapLegend = ({ zoom, isAggregated }: { zoom: number; isAggregated: boolean }) => {
   const { mapMode, isDarkTheme } = useStore();
-  const { isCurrent } = useDateWindow();
   const palette = mapPalette(isDarkTheme);
 
   const content = !isAggregated ? (
@@ -56,39 +84,19 @@ export const MapLegend = ({ zoom, isAggregated }: { zoom: number; isAggregated: 
     </>
   ) : null;
 
-  // The two world views share the overview's one-line key, which leaves the map itself clear.
-  if (isAggregated && (mapMode === 'heatmap' || zoom < COUNTRY_MAX_ZOOM)) {
+  if (isAggregated && mapMode === 'heatmap') {
     return (
-      <ul className="absolute bottom-4 left-4 z-10 flex min-h-8 items-center gap-x-4 rounded-control border border-line bg-panel px-3 text-xs text-ink-2 max-sm:flex-col max-sm:items-start max-sm:gap-y-1.5 max-sm:py-2.5">
-        {mapMode === 'heatmap' ? (
-          <>
-            <li className="text-ink">Local event density</li>
-            <li className="flex items-center gap-2 text-ink-3">
-              Low
-              <span className="h-2 w-28 rounded-full" style={{ background: rampGradient(isDarkTheme) }} />
-              High
-            </li>
-          </>
-        ) : (
-          <>
-            <Key mark={<span className="rounded-full ring-2 ring-ink"><Swatch color={palette.conflict} diameter={10} /></span>}>Critical <span className="text-ink-3 tabular-nums">71+</span></Key>
-            <Key mark={<span className="rounded-full ring-1 ring-ink"><Swatch color={palette.elevated} diameter={10} /></span>}>Elevated <span className="text-ink-3 tabular-nums">51+</span></Key>
-            <Key mark={<Swatch color={palette.quiet} diameter={10} />}>Lower</Key>
-            {isCurrent && <Key mark={<UnusualMark />}>Unusual</Key>}
-            <li className="flex items-center gap-2 border-l border-line-strong pl-4 text-ink-3 tabular-nums max-sm:hidden">
-              {[100, 1000].map((size) => (
-                <span key={size} className="flex items-center gap-1.5">
-                  <Swatch color={palette.quiet} diameter={countryRadius(size, zoom) * 2} />
-                  {size.toLocaleString()}
-                </span>
-              ))}
-              events
-            </li>
-          </>
-        )}
-      </ul>
+      <p className="absolute bottom-4 left-4 z-10 flex min-h-8 items-center gap-x-4 rounded-control border border-line bg-panel px-3 text-xs text-ink max-sm:flex-col max-sm:items-start max-sm:gap-y-1.5 max-sm:py-2.5">
+        Where events cluster
+        <span className="flex items-center gap-2 text-ink-3">
+          Low
+          <span className="h-2 w-28 rounded-full" style={{ background: rampGradient(isDarkTheme) }} />
+          High
+        </span>
+      </p>
     );
   }
+  if (isAggregated && zoom < COUNTRY_MAX_ZOOM) return <CountryKey zoom={zoom} className="absolute bottom-4 left-4 z-10" />;
 
   const detail = content ?? (
     <>

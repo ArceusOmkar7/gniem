@@ -38,7 +38,7 @@ type Sort = { key: SortKey; descending: boolean };
 
 /** Shared by the header and the rows, so columns always line up. */
 const GRID =
-  'grid grid-cols-[minmax(0,1fr)_auto] items-center gap-x-3.5 px-4 sm:px-5 @xl:grid-cols-[minmax(0,1fr)_9.25rem_2.875rem_3.5rem_1.5rem] @4xl:grid-cols-[minmax(0,1fr)_9rem_6.875rem_2.875rem_3.5rem_3.625rem_1.5rem]';
+  'grid grid-cols-[minmax(0,1fr)_auto] items-center gap-x-3.5 px-4 sm:px-5 @xl:grid-cols-[minmax(0,1fr)_9.25rem_2.875rem_3.5rem_1.5rem] @4xl:grid-cols-[minmax(0,1fr)_9.25rem_7.25rem_2.875rem_3.5rem_3.625rem_1.5rem]';
 
 const sortValue = (event: Event, key: SortKey) =>
   key === 'sql_date' ? Number(String(event.sql_date).replace(/\D/g, '')) : Number(event[key] ?? 0);
@@ -134,7 +134,7 @@ export const TrendingNewsFeed = ({ category, title, themeCategory, className = '
           <h2 className="flex min-w-0 text-base font-semibold tracking-[-0.005em] text-ink">
             <span className="shrink-0">
               {title}
-              {unusual && ` in ${unusual.length} unusual countries`}
+              {unusual && ` in ${unusual.length} countries`}
             </span>
             {scope && (
               <span className="ml-[0.25em] flex min-w-0 gap-[0.25em]">
@@ -142,15 +142,14 @@ export const TrendingNewsFeed = ({ category, title, themeCategory, className = '
               </span>
             )}
           </h2>
-          {total > 0 && events.length > 0 && (
+          {total > 0 && events.length > 0 && !scope && !unusual && (
             <span className="shrink-0 tabular-nums @max-xl:hidden">
               {Math.min(events.length, total).toLocaleString()} of {total.toLocaleString()}
             </span>
           )}
-          {/* An open country swaps the Country column for Type, which says the same in words. */}
-          {category === 'ALL' && !scope && !byUnusual && (
+          {category === 'ALL' && (
             <span
-              className="ml-auto flex shrink-0 items-center gap-3 self-center @xl:ml-3"
+              className={`ml-auto flex shrink-0 items-center gap-3 self-center @xl:ml-3 ${scope || unusual ? '@max-4xl:hidden' : ''}`}
               aria-hidden="true"
             >
               {(Object.keys(KINDS) as Kind[]).map((kind) => (

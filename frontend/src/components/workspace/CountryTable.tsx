@@ -58,8 +58,8 @@ const cause = ({ reason }: UnusualCountry) =>
 const Change = ({ value }: { value: number | undefined }) => {
   if (value == null)
     return (
-      <span className="text-ink-3" title="Not compared: weekly change covers the 20 busiest countries">
-        –
+      <span className="text-xs text-ink-3" title="Not compared: weekly change covers the 20 busiest countries">
+        n/a
       </span>
     );
   if (value === 0) return <span className="text-ink-3">0</span>;
@@ -145,7 +145,11 @@ export const CountryTable = ({ className = '' }: { className?: string }) => {
           <button
             type="button"
             aria-pressed={onlyUnusual}
-            onClick={() => setOnlyUnusual(!onlyUnusual)}
+            onClick={() => {
+              // The filter asks what stands out, so the answer comes first.
+              setSort({ key: onlyUnusual ? 'score' : 'usual', descending: true });
+              setOnlyUnusual(!onlyUnusual);
+            }}
             title={GLOSSARY.unusual}
             className="control ml-auto h-7 gap-1.5 px-2.5 text-xs aria-pressed:border-transparent aria-pressed:bg-selected aria-pressed:text-selected-ink aria-pressed:[&_svg]:text-selected-ink"
           >

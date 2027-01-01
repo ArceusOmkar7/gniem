@@ -30,14 +30,12 @@ const pen = typeof document === 'undefined' ? null : document.createElement('can
 /** Measured in the font the map draws with, so lines really do clear the names. */
 const textWidth = (name: string) => {
   if (!pen) return name.length * 6.5;
-  pen.font = '500 11.5px "Inter Variable", sans-serif';
+  pen.font = '500 12px "Inter Variable", sans-serif';
   return pen.measureText(name).width + 3;
 };
 const LABEL_GAP = 6;
 /** How far from its bubble a label may sit. Past the first distance it gets a leader line. */
 const DISTANCES = [0, 10, 18, 26, 34];
-const NEAR = 18;
-const BUSY = 400;
 const DIRECTIONS = [0, 180, 90, 270, 45, 135, 315, 225, 20, 160, 200, 340, 65, 115, 245, 295].map((degrees) => (degrees * Math.PI) / 180);
 
 const LEFT_FIRST = DIRECTIONS.map((angle) => Math.PI - angle);
@@ -159,7 +157,7 @@ const seeded = () => {
 };
 
 /** An overlay corner, in pixels, that bubbles and names keep out of. */
-export type Reserved = { corner: 'top-left' | 'bottom-left'; width: number; height: number };
+export type Reserved = { corner: 'top-left' | 'top-right' | 'bottom-left'; width: number; height: number };
 
 /** A label must be clearly closer to its own bubble than to any other. */
 const CLEARANCE = 5;
@@ -191,18 +189,21 @@ export function layoutBubbles(
   const corners: Box[] =
     topLeft && bottomRight
       ? reserved.map(({ corner, width, height }) => ({
-          left: topLeft.x,
-          right: topLeft.x + width,
-          top: corner === 'top-left' ? topLeft.y : bottomRight.y - height,
-          bottom: corner === 'top-left' ? topLeft.y + height : bottomRight.y,
+          left: corner === 'top-right' ? bottomRight.x - width : topLeft.x,
+          right: corner === 'top-right' ? bottomRight.x : topLeft.x + width,
+          top: corner === 'bottom-left' ? bottomRight.y - height : topLeft.y,
+          bottom: corner === 'bottom-left' ? bottomRight.y : topLeft.y + height,
         }))
       : [];
-    const nodes = data.features
+    /** A marker half behind a control says less than none. */
+  const covered = ({ x, y }: Pixel) => corners.some((box) => x > box.left && x < box.right && y > box.top && y < box.bottom);
+
+  const nodes = data.features
     .map((feature) => {
       if (!namesOnly || feature.properties.code !== CANADA.code) return feature;
       return { ...feature, geometry: { ...feature.geometry, coordinates: CANADA.middle } };
     })
-    .filter(({ geometry }) => map.shows(geometry.coordinates))
+    .filter(({ geometry }) => map.shows(geometry.coordinates) && !covered(map.to(geometry.coordinates)))
     .map((feature) => {
       const home = map.to(feature.geometry.coordinates);
       const { total, unusual } = feature.properties;
@@ -258,8 +259,6 @@ export function layoutBubbles(
       if (silent.has(node)) continue;
       const before = labels.length;
       placement: for (const tolerant of standsOut(node.props) ? [false, true] : [false]) for (const distance of DISTANCES) {
-        // Only names that matter may travel far; a small, quiet one goes without until the map is closer.
-        if (distance > NEAR && !standsOut(node.props) && node.props.total < BUSY) break;
         for (const angle of directions) {
           const cos = Math.cos(angle);
           const reach = node.r + LABEL_GAP + distance;

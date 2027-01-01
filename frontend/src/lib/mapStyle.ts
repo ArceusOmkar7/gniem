@@ -28,7 +28,7 @@ const DARK: MapPalette = {
   land: '#463c32',
   water: '#1b302d',
   space: '#1a1613',
-  ramp: ['#a8658f', '#cf7092', '#ee8d80', '#fbc18a', '#fff3d6'],
+  ramp: ['#bd78a4', '#d9789a', '#ee8d80', '#fbc18a', '#fff3d6'],
   volume: '#6fcdb7',
   quiet: '#b9a78f',
   conflict: '#f0705f',
@@ -84,8 +84,8 @@ export function heatmapPaint(isDark: boolean): NonNullable<HeatmapLayerSpecifica
   const alphas = [0.5, 0.72, 0.82, 0.92, 0.97];
   return {
     'heatmap-weight': WEIGHT,
-    'heatmap-intensity': ['interpolate', ['linear'], ['zoom'], 0, 0.3, 1, 0.36, 2, 0.55, 4, 0.9, 9, 1.4],
-    'heatmap-radius': ['interpolate', ['linear'], ['zoom'], 0, 10, 1, 15, 3, 24, 6, 28, 9, 34],
+    'heatmap-intensity': ['interpolate', ['linear'], ['zoom'], 0, 0.3, 1, 0.25, 2, 0.55, 4, 0.9, 9, 1.4],
+    'heatmap-radius': ['interpolate', ['linear'], ['zoom'], 0, 10, 1, 18, 3, 26, 6, 28, 9, 34],
     'heatmap-color': [
       'interpolate', ['linear'], ['heatmap-density'],
       0, withAlpha(ramp[0], 0),
@@ -208,17 +208,17 @@ const emphasis = (onlyUnusual: boolean): ExpressionSpecification | number =>
   onlyUnusual ? ['case', ['to-boolean', ['get', 'unusual']], 1, 0.22] : 1;
 
 export function bubblePaint(isDark: boolean, onlyUnusual = false): NonNullable<CircleLayerSpecification['paint']> {
-  const { quiet, elevated, conflict, water, ink } = mapPalette(isDark);
+  const { quiet, elevated, conflict, ink } = mapPalette(isDark);
   const score: ExpressionSpecification = ['coalesce', ['get', 'score'], 0];
   const color: ExpressionSpecification = ['case', ['>', score, 70], conflict, ['>', score, 50], elevated, quiet];
   return {
     'circle-color': color,
-    'circle-opacity': emphasis(onlyUnusual),
+    'circle-opacity': onlyUnusual ? emphasis(true) : ['case', ['>', score, 50], 1, 0.38],
     'circle-stroke-opacity': emphasis(onlyUnusual),
     'circle-radius': countrySize(LOW_RADIUS, HIGH_RADIUS),
-    // Outlines repeat the level: heavy for critical, fine for elevated, none below.
-    'circle-stroke-width': ['case', ['>', score, 70], 2, 1],
-    'circle-stroke-color': ['case', ['>', score, 50], ink, water],
+    // The level never rests on hue alone: solid with an outline above 50, see-through below.
+    'circle-stroke-width': ['case', ['>', score, 70], 2, ['>', score, 50], 1, 1.5],
+    'circle-stroke-color': ['case', ['>', score, 50], ink, quiet],
   };
 }
 
@@ -235,7 +235,7 @@ export function unusualRingPaint(isDark: boolean): NonNullable<CircleLayerSpecif
 export const bubbleLabelLayout: NonNullable<SymbolLayerSpecification['layout']> = {
   'text-field': ['get', 'name'],
   'text-font': ['DIN Pro Medium', 'Arial Unicode MS Regular'],
-  'text-size': 11.5,
+  'text-size': 12,
   'text-anchor': ['get', 'anchor'],
   'text-max-width': 20,
   'text-allow-overlap': true,
@@ -265,7 +265,7 @@ export function showBaseCountryLabels(map: MapboxMap, everyZoom: boolean) {
 /** A heatmap needs a darker (or plainer) ground than the bubbles do. */
 export function setHeatmapGround(map: MapboxMap, isDark: boolean, active: boolean) {
   if (map.getLayer('land')?.type !== 'background') return;
-  map.setPaintProperty('land', 'background-color', active && isDark ? '#332a23' : mapPalette(isDark).land);
+  map.setPaintProperty('land', 'background-color', active && isDark ? '#2c2926' : mapPalette(isDark).land);
 }
 
 /**

@@ -82,11 +82,12 @@ export const IntelligencePanel = () => {
           className="flex h-8 min-w-0 items-center gap-1.5 rounded-control px-2 text-ui font-medium text-ink-2 hover:text-ink pointer-coarse:h-11"
         >
           <ArrowLeft size={15} className="shrink-0" />
-          {parent ? <CountryName display={nameOf(parent)} code={parent} /> : 'All countries'}
+          {parent ? <CountryName display={nameOf(parent)} code={parent} /> : selectedEvent ? 'Close event' : 'All countries'}
         </button>
         {position >= 0 && (
           <div className="flex items-center text-xs whitespace-nowrap text-ink-3 tabular-nums">
             <span className="mr-1">
+              {selectedEvent && 'Event '}
               {position + 1} of {count}
               {!selectedEvent && ' by threat'}
             </span>
