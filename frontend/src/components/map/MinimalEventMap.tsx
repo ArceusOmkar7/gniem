@@ -4,6 +4,7 @@ import type { MapMouseEvent, MapRef, ViewState } from 'react-map-gl/mapbox';
 import { Globe } from 'lucide-react';
 
 import { useCountryBubbles, type CountryBubble } from '../../hooks/useCountryBubbles';
+import { useDateWindow } from '../../hooks/useDateWindow';
 import { useStore } from '../../store/useStore';
 import { COUNTRY_MAX_ZOOM, MAP_FONT, mapPalette, showBaseCountryLabels, tuneBasemap, overviewView } from '../../lib/mapStyle';
 import { UnusualMark } from '../ui/UnusualTag';
@@ -29,6 +30,7 @@ type MinimalEventMapProps = {
 export const MinimalEventMap = ({ themeCategory, className = '' }: MinimalEventMapProps) => {
   const { selectedCountry, setSelectedCountry, setSelectedEvent, isDarkTheme } = useStore();
   const bubbles = useCountryBubbles(themeCategory, HAS_TOKEN);
+  const { isCurrent } = useDateWindow();
   const mapRef = useRef<MapRef>(null);
   const movedView = useRef<ViewState | null>(null);
   const [hovered, setHovered] = useState<HoveredBubble | null>(null);
@@ -157,10 +159,12 @@ export const MinimalEventMap = ({ themeCategory, className = '' }: MinimalEventM
                   {key.label}
                 </li>
               ))}
-              <li className="flex items-center gap-1.5">
-                <UnusualMark />
-                Unusual
-              </li>
+              {isCurrent && (
+                <li className="flex items-center gap-1.5">
+                  <UnusualMark />
+                  Unusual
+                </li>
+              )}
               <li className="text-ink-3 max-xl:hidden">Size: events</li>
             </ul>
           )}

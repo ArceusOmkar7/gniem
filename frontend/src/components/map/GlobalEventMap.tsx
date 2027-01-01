@@ -24,7 +24,6 @@ import type { Bounds } from '../../lib/layoutBubbles';
 import { Segmented } from '../ui/Segmented';
 import { BubbleTooltip, type HoveredBubble } from './BubbleTooltip';
 import { COUNTRY_BUBBLE_LAYER, CountryBubbles } from './CountryBubbles';
-import { HeatmapNames } from './HeatmapNames';
 import { MapLegend } from './MapLegend';
 import { MapUnavailable } from './MapUnavailable';
 import { SelectedCountry } from './SelectedCountry';
@@ -382,7 +381,7 @@ export const GlobalEventMap: React.FC<{ themeCategory?: string | null }> = ({ th
         logoPosition="bottom-right"
         style={{ width: '100%', height: '100%', background: projection === 'globe' ? palette.space : palette.water }}
       >
-        <NavigationControl position="bottom-right" showCompass={false} />
+        <NavigationControl position="top-right" showCompass={false} />
         <SelectedCountry />
 
         {aggregatedGeoJson && (
@@ -439,13 +438,12 @@ export const GlobalEventMap: React.FC<{ themeCategory?: string | null }> = ({ th
           </Source>
         )}
 
-        <HeatmapNames data={bubbles} show={!showOnlyPopular && mapMode === 'heatmap'} />
         <CountryBubbles
           data={bubbles}
           zoom={viewState.zoom}
           bounds={projection === 'mercator' ? frame : undefined}
           globeCenter={projection === 'globe' ? [viewState.longitude, viewState.latitude] : undefined}
-          show={!showOnlyPopular && mapMode === 'clusters'}
+          show={showOnlyPopular ? 'none' : mapMode === 'clusters' ? 'bubbles' : 'names'}
         />
       </Map>
 

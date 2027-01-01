@@ -16,12 +16,11 @@ import { IntelligencePanel } from './components/tables/IntelligencePanel';
 import { SystemControlPanel } from './components/tables/SystemControlPanel';
 import { TrendingNewsFeed } from './components/tables/TrendingNewsFeed';
 import { Logo } from './components/ui/Logo';
-import { CountryName } from './components/ui/CountryName';
 import { Segmented } from './components/ui/Segmented';
 import { CountryTable } from './components/workspace/CountryTable';
+import { CoverageLead } from './components/workspace/CoverageLead';
 import { Headline } from './components/workspace/Headline';
 import { Timeline } from './components/workspace/Timeline';
-import { useCountries } from './hooks/useCountries';
 import { useDismiss } from './hooks/useDismiss';
 import { formatAgo, formatRange } from './lib/format';
 import { toIsoDay } from './lib/dateWindow';
@@ -81,7 +80,6 @@ function App() {
   const [showSystemPanel, setShowSystemPanel] = useState(false);
   const [showMobileFilters, setShowMobileFilters] = useState(false);
   const hasAlignedDateWindow = useRef(false);
-  const { nameOf } = useCountries();
   const datePopoverRef = useRef<HTMLDivElement>(null);
   const systemPanelRef = useRef<HTMLDivElement>(null);
   useDismiss(datePopoverRef, showDateSlider, () => setShowDateSlider(false));
@@ -322,13 +320,8 @@ function App() {
             </div>
           ) : (
             <div className="@container flex min-h-0 flex-1 flex-col overflow-y-auto">
-              <h2 className="flex min-w-0 shrink-0 items-baseline gap-[0.3em] border-b border-line bg-lead px-4 py-3.5 font-serif text-xl leading-7 font-semibold text-ink sm:px-5">
-                <span className="shrink-0">Coverage of</span>
-                {scope ? <CountryName display={nameOf(scope)} code={scope} /> : 'the world'}
-                <span className="ml-2 shrink-0 font-sans text-ui font-normal text-ink-3 tabular-nums max-sm:hidden">
-                  {formatRange(dateRange[0], dateRange[1])}
-                </span>
-              </h2>
+              <h2 className="sr-only">Coverage</h2>
+              <CoverageLead themeCategory={activeThemeCategory} />
               <div className="grid flex-1 grid-cols-1 gap-px bg-line [--radius-panel:0px] *:border-0 @4xl:grid-cols-12 @4xl:grid-rows-[minmax(17rem,1fr)_auto]">
                 <EventTrendChart themeCategory={activeThemeCategory} className="@4xl:col-span-8" />
                 <SentimentPanel themeCategory={activeThemeCategory} className="@4xl:col-span-4" />

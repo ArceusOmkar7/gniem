@@ -1,6 +1,7 @@
 import type { ReactNode } from 'react';
 
 import { COUNTRY_MAX_ZOOM, countryRadius, mapPalette, rampGradient, volumeRadius } from '../../lib/mapStyle';
+import { useDateWindow } from '../../hooks/useDateWindow';
 import { useStore } from '../../store/useStore';
 import { UnusualMark } from '../ui/UnusualTag';
 
@@ -20,7 +21,7 @@ const Sizes = ({ sizes, radius, color }: { sizes: number[]; radius: (n: number) 
 );
 
 const Key = ({ mark, children }: { mark: ReactNode; children: ReactNode }) => (
-  <li className="flex items-center gap-2.5 text-xs text-ink-2">
+  <li className="flex items-center gap-1.5 text-xs text-ink-2">
     <span className="flex w-4 justify-center">{mark}</span>
     {children}
   </li>
@@ -33,6 +34,7 @@ const Keys = ({ children }: { children: ReactNode }) => (
 /** Always describes what is on screen: countries, areas, single events or density. */
 export const MapLegend = ({ zoom, isAggregated }: { zoom: number; isAggregated: boolean }) => {
   const { mapMode, isDarkTheme } = useStore();
+  const { isCurrent } = useDateWindow();
   const palette = mapPalette(isDarkTheme);
 
   const content = !isAggregated ? (
@@ -52,27 +54,43 @@ export const MapLegend = ({ zoom, isAggregated }: { zoom: number; isAggregated: 
         ))}
       </ul>
     </>
-  ) : mapMode === 'heatmap' ? (
-    <>
-      <h2 className="text-ui font-medium text-ink">Local event density</h2>
-      <div className="mt-3 h-2 rounded-full" style={{ background: rampGradient(isDarkTheme) }} />
-      <div className="mt-1.5 flex justify-between text-xs text-ink-3">
-        <span>Low</span>
-        <span>High</span>
-      </div>
-    </>
-  ) : zoom < COUNTRY_MAX_ZOOM ? (
-    <>
-      <h2 className="text-ui font-medium text-ink">Events per country</h2>
-      <Sizes sizes={[100, 1000, 2500]} radius={(size) => countryRadius(size, zoom)} color={palette.quiet} />
-      <Keys>
-        <Key mark={<span className="rounded-full ring-2 ring-ink"><Swatch color={palette.conflict} diameter={10} /></span>}>Critical threat</Key>
-        <Key mark={<span className="rounded-full ring-1 ring-ink"><Swatch color={palette.elevated} diameter={10} /></span>}>Elevated threat</Key>
-        <Key mark={<Swatch color={palette.quiet} diameter={11} />}>Lower threat</Key>
-        <Key mark={<UnusualMark className="size-4" />}>Unusual</Key>
-      </Keys>
-    </>
-  ) : (
+  ) : null;
+
+  // The two world views share the overview's one-line key, which leaves the map itself clear.
+  if (isAggregated && (mapMode === 'heatmap' || zoom < COUNTRY_MAX_ZOOM)) {
+    return (
+      <ul className="absolute bottom-4 left-4 z-10 flex min-h-8 items-center gap-x-4 rounded-control border border-line bg-panel px-3 text-xs text-ink-2 max-sm:flex-col max-sm:items-start max-sm:gap-y-1.5 max-sm:py-2.5">
+        {mapMode === 'heatmap' ? (
+          <>
+            <li className="text-ink">Local event density</li>
+            <li className="flex items-center gap-2 text-ink-3">
+              Low
+              <span className="h-2 w-28 rounded-full" style={{ background: rampGradient(isDarkTheme) }} />
+              High
+            </li>
+          </>
+        ) : (
+          <>
+            <Key mark={<span className="rounded-full ring-2 ring-ink"><Swatch color={palette.conflict} diameter={10} /></span>}>Critical</Key>
+            <Key mark={<span className="rounded-full ring-1 ring-ink"><Swatch color={palette.elevated} diameter={10} /></span>}>Elevated</Key>
+            <Key mark={<Swatch color={palette.quiet} diameter={10} />}>Lower threat</Key>
+            {isCurrent && <Key mark={<UnusualMark />}>Unusual</Key>}
+            <li className="flex items-center gap-2 border-l border-line-strong pl-4 text-ink-3 tabular-nums max-sm:hidden">
+              {[100, 2500].map((size) => (
+                <span key={size} className="flex items-center gap-1.5">
+                  <Swatch color={palette.quiet} diameter={countryRadius(size, zoom) * 2} />
+                  {size.toLocaleString()}
+                </span>
+              ))}
+              events
+            </li>
+          </>
+        )}
+      </ul>
+    );
+  }
+
+  const detail = content ?? (
     <>
       <h2 className="text-ui font-medium text-ink">Events per area</h2>
       <Sizes sizes={[10, 100, 1000]} radius={volumeRadius} color={palette.volume} />
@@ -85,6 +103,6 @@ export const MapLegend = ({ zoom, isAggregated }: { zoom: number; isAggregated: 
   );
 
   return (
-    <div className="absolute bottom-4 left-4 z-10 w-56 rounded-panel border border-line bg-panel px-4 py-3.5 max-sm:w-auto max-sm:px-3 max-sm:py-2.5">{content}</div>
+    <div className="absolute bottom-4 left-4 z-10 w-56 rounded-panel border border-line bg-panel px-4 py-3.5 max-sm:w-auto max-sm:px-3 max-sm:py-2.5">{detail}</div>
   );
 };

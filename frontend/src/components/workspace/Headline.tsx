@@ -1,13 +1,17 @@
 /** What changed, in words, beside the three numbers that frame it. */
 import type { ReactNode } from 'react';
+import { useQuery } from '@tanstack/react-query';
 
 import { usePreviousPulse, usePulse } from '../../hooks/usePulse';
 import { useDeltas, useThreats } from '../../hooks/useThreats';
 import { useUnusualActivity } from '../../hooks/useUnusualActivity';
+import { useCountries } from '../../hooks/useCountries';
+import { cleanGkgTheme } from '../../lib/gdelt-lookups';
+import { apiService } from '../../services/api';
 import { useStore } from '../../store/useStore';
 import { useDateWindow } from '../../hooks/useDateWindow';
 import { formatPercent, formatRange, formatSigned } from '../../lib/format';
-import { threatSeverity, toneLabel } from '../../lib/severity';
+import { toneLabel } from '../../lib/severity';
 
 const Figure = ({
   label,
@@ -28,12 +32,15 @@ const Figure = ({
   </div>
 );
 
+const Num = ({ children }: { children: ReactNode }) => <span className="font-medium text-ink">{children}</span>;
+
 export const Headline = ({ themeCategory, filterLabel }: { themeCategory: string | null; filterLabel?: string }) => {
-  const { setSelectedEvent, setSelectedCountry, scope, dateRange } = useStore();
+  const { setSelectedEvent, setSelectedCountry, scope, dateRange, geoFilter } = useStore();
+  const { nameOf } = useCountries();
   const { data: pulse, isError } = usePulse(themeCategory, true);
   const { previous, days } = usePreviousPulse(themeCategory);
   const { threats, byCode } = useThreats();
-  const { available, end, last } = useDateWindow();
+  const { isCurrent } = useDateWindow();
   const deltas = useDeltas();
   const { countries: unusual } = useUnusualActivity();
 
@@ -51,13 +58,22 @@ export const Headline = ({ themeCategory, filterLabel }: { themeCategory: string
     </button>
   );
 
-  // Week-over-week changes and unusual activity only exist for the latest day.
-  const isCurrent = !available || end === last;
   const subject = scope ? byCode.get(scope) : threats?.[0];
   const change = isCurrent && subject ? deltas?.[subject.country_code]?.score_delta : undefined;
   const moved = change ? `, ${change > 0 ? 'up' : 'down'} ${Math.abs(change)} in a week` : '';
   const spike = isCurrent ? unusual.find((entry) => entry.spike && (!scope || entry.code === scope)) : undefined;
-  const spikeText = spike?.spike && `is seeing ${spike.spike.ratio.toFixed(1)}× its usual events.`;
+  const spikeText = spike?.spike && (
+    <>
+      <Num>{spike.spike.ratio.toFixed(1)}×</Num> its usual events today
+    </>
+  );
+  // The open country's panel has the scores, so the headline says what the coverage is about.
+  const stats = useQuery({
+    queryKey: ['regional-stats', scope, dateRange],
+    queryFn: () => apiService.getRegionalStats(scope!, dateRange[0], dateRange[1], geoFilter),
+    enabled: !!scope,
+  });
+  const topics = [...new Set((stats.data?.top_themes ?? []).map((theme: { name: string }) => cleanGkgTheme(theme.name).toLowerCase()))].slice(0, 3);
   const span = days === 1 ? 'vs prior day' : days === 7 ? 'vs prior week' : `vs prior ${days} days`;
   const eventChange =
     pulse && previous?.total_events_today
@@ -71,30 +87,37 @@ export const Headline = ({ themeCategory, filterLabel }: { themeCategory: string
       aria-label="Summary"
       className="flex shrink-0 gap-x-10 gap-y-3 bg-lead px-4 py-3.5 max-xl:flex-col sm:px-5 xl:items-center"
     >
-      <p className="min-w-0 flex-1 font-serif text-[1.1875rem] leading-[1.6875rem] text-pretty text-ink-2">
-        {subject && scope ? (
+      <p className="min-w-0 flex-1 xl:line-clamp-2 xl:min-h-[3.375rem] xl:content-center font-serif text-[1.1875rem] leading-[1.6875rem] text-pretty text-ink-2">
+        {scope ? (
           <>
-            <b className="font-semibold text-ink">{subject.country_display ?? scope}</b>{' '}
-            {isCurrent ? 'has' : 'had'} a {threatSeverity(subject.score).label.toLowerCase()} threat score of {subject.score}
-            {moved}. {spikeText ? `It ${spikeText}` : `${formatPercent(subject.conflict_ratio, 0)} of its events are conflict.`}
+            <b className="font-semibold text-ink">{subject?.country_display ?? nameOf(scope)}</b>{' '}
+            {topics.length > 1 ? (
+              <>
+                {isCurrent ? 'is' : 'was'} covered mostly for {topics.slice(0, -1).join(', ')} and {topics[topics.length - 1]}
+                {spikeText && <>, with {spikeText}</>}.
+              </>
+            ) : spikeText ? (
+              <>is seeing {spikeText}.</>
+            ) : (
+              <>{isCurrent ? 'is' : 'was'} in {(pulse?.total_events_today ?? 0).toLocaleString()} events.</>
+            )}
           </>
         ) : subject && filterLabel && pulse?.most_active_country ? (
           <>
-            {country(pulse.most_active_country, pulse.most_active_display)} {isCurrent ? 'has' : 'had'} the most {filterLabel}{' '}
-            events, {pulse.most_active_count.toLocaleString()}.{' '}
+            {country(pulse.most_active_country, pulse.most_active_display)} {isCurrent ? 'leads' : 'led'} with{' '}
+            <Num>{pulse.most_active_count.toLocaleString()}</Num> {filterLabel} events.{' '}
             {country(subject.country_code, subject.country_display)} {isCurrent ? 'has' : 'had'} the highest threat score,{' '}
-            {subject.score}
-            {moved}.
+            <Num>{subject.score}</Num>.
           </>
         ) : subject ? (
           <>
             {country(subject.country_code, subject.country_display)}{' '}
-            {isCurrent ? 'has' : 'had'} the highest threat score, {subject.score}
+            {isCurrent ? 'has' : 'had'} the highest threat score, <Num>{subject.score}</Num>
             {moved}
             {isCurrent ? '' : `, for ${formatRange(dateRange[0], dateRange[1]).replace(/ /g, '\u00a0')}`}.{' '}
             {spike && (
               <>
-                {country(spike.code, spike.display)} {spikeText}
+                {country(spike.code, spike.display)} has {spikeText}.
               </>
             )}
           </>

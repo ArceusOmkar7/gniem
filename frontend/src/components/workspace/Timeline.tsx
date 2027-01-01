@@ -5,6 +5,7 @@
 import { useMemo, useRef, useState } from 'react';
 import type { KeyboardEvent, PointerEvent } from 'react';
 
+import { useIsPhone } from '../../hooks/useIsPhone';
 import { useDailyTrend } from '../../hooks/useDailyTrend';
 import { DATE_PRESETS, useDateWindow } from '../../hooks/useDateWindow';
 import { formatCompact, formatDate, formatDay, formatPercent, formatRange } from '../../lib/format';
@@ -12,6 +13,7 @@ import { formatCompact, formatDate, formatDay, formatPercent, formatRange } from
 type Drag = { mode: 'new' | 'move' | 'start' | 'end'; from: number; range: [number, number]; moved: boolean };
 
 const LABEL_EVERY = 14;
+const PHONE_DAYS = 30;
 
 export const Timeline = ({ themeCategory, className = '' }: { themeCategory: string | null; className?: string }) => {
   const { available, last, start, end, select, applyPreset, isPreset, dayAt } = useDateWindow();
@@ -22,13 +24,15 @@ export const Timeline = ({ themeCategory, className = '' }: { themeCategory: str
   const [hovered, setHovered] = useState<number | null>(null);
 
   const [from, to] = draft ?? [start, end];
-  const count = last + 1;
+  // A phone has room for a month of bars that can still be grabbed.
+  const first = useIsPhone() && start > last - PHONE_DAYS ? Math.max(0, last - PHONE_DAYS + 1) : 0;
+  const count = last - first + 1;
 
   const days = useMemo(() => {
     const byDay = new Map((data?.data ?? []).map((day) => [day.date, day]));
-    return Array.from({ length: count }, (_, i) => byDay.get(dayAt(i)) ?? { date: dayAt(i), total: 0, conflict: 0 });
+    return Array.from({ length: last + 1 }, (_, i) => byDay.get(dayAt(i)) ?? { date: dayAt(i), total: 0, conflict: 0 });
     // eslint-disable-next-line react-hooks/exhaustive-deps -- dayAt only changes with the window
-  }, [data, count, available]);
+  }, [data, last, available]);
   const peak = Math.max(1, ...days.map((day) => day.total));
 
   const summary = useMemo(() => {
@@ -40,7 +44,7 @@ export const Timeline = ({ themeCategory, className = '' }: { themeCategory: str
 
   const indexAt = (event: PointerEvent) => {
     const box = trackRef.current!.getBoundingClientRect();
-    return Math.max(0, Math.min(last, Math.floor(((event.clientX - box.left) / box.width) * count)));
+    return Math.max(first, Math.min(last, first + Math.floor(((event.clientX - box.left) / box.width) * count)));
   };
 
   const onPointerDown = (event: PointerEvent) => {
@@ -147,7 +151,8 @@ export const Timeline = ({ themeCategory, className = '' }: { themeCategory: str
           className="relative h-14 cursor-crosshair touch-pan-y select-none"
         >
           <div className="absolute inset-x-0 top-0 bottom-4 flex items-end border-y border-line" aria-hidden="true">
-            {days.map((day, i) => {
+            {days.slice(first).map((day, offset) => {
+              const i = first + offset;
               const active = i >= from && i <= to;
               return (
                 <div key={day.date || i} className="flex h-full flex-1 items-end px-px">
@@ -168,7 +173,7 @@ export const Timeline = ({ themeCategory, className = '' }: { themeCategory: str
           {available && (
             <div
               className="absolute -top-0.5 bottom-3.5 cursor-grab rounded-[4px] border border-accent bg-accent/8 active:cursor-grabbing"
-              style={{ left: `${(from / count) * 100}%`, width: `${(span / count) * 100}%` }}
+              style={{ left: `${((from - first) / count) * 100}%`, width: `${(span / count) * 100}%` }}
             >
               {(['start', 'end'] as const).map((edge) => (
                 <span
@@ -182,7 +187,7 @@ export const Timeline = ({ themeCategory, className = '' }: { themeCategory: str
                   aria-valuenow={edge === 'start' ? from : to}
                   aria-valuetext={formatDate(dayAt(edge === 'start' ? from : to))}
                   onKeyDown={onHandleKey(edge)}
-                  className={`absolute top-1/2 h-6 w-1 -translate-y-1/2 cursor-ew-resize rounded-full bg-accent before:absolute before:-inset-x-2 before:-inset-y-3 ${
+                  className={`absolute top-1/2 h-6 w-1 -translate-y-1/2 cursor-ew-resize rounded-full bg-accent before:absolute before:-inset-x-2.5 before:-inset-y-4 pointer-coarse:before:-inset-x-5 ${
                     edge === 'start' ? '-left-[5px]' : '-right-[5px]'
                   }`}
                 />
@@ -191,19 +196,18 @@ export const Timeline = ({ themeCategory, className = '' }: { themeCategory: str
           )}
 
           <div className="pointer-events-none absolute inset-x-0 bottom-0 h-3 text-[0.6875rem] leading-3 text-ink-3 tabular-nums" aria-hidden="true">
-            {days.map((day, i) =>
-              (last - i) % LABEL_EVERY === 0 ? (
+            {days.slice(first).map((day, offset) => {
+              const i = first + offset;
+              return (last - i) % LABEL_EVERY === 0 ? (
                 <span
                   key={i}
-                  className={`absolute whitespace-nowrap ${i === last ? 'right-0' : '-translate-x-1/2'} ${
-                    ((last - i) / LABEL_EVERY) % 2 ? 'max-sm:hidden' : ''
-                  }`}
-                  style={i === last ? undefined : { left: `${((i + 0.5) / count) * 100}%` }}
+                  className={`absolute whitespace-nowrap ${i === last ? 'right-0' : '-translate-x-1/2'}`}
+                  style={i === last ? undefined : { left: `${((offset + 0.5) / count) * 100}%` }}
                 >
                   {formatDay(day.date)}
                 </span>
-              ) : null
-            )}
+              ) : null;
+            })}
           </div>
         </div>
         </div>

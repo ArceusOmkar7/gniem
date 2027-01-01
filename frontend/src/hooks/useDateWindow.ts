@@ -49,6 +49,8 @@ export function useDateWindow() {
   return {
     available,
     isLoading: health.isLoading,
+    /** Week-over-week changes and unusual activity only exist for the latest day. */
+    isCurrent: !available || end === last,
     last,
     start,
     end,

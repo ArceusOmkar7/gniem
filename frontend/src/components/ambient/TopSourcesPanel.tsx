@@ -1,12 +1,6 @@
-import { useQuery } from '@tanstack/react-query';
-
-import { useScopedGeo } from '../../hooks/useScopedGeo';
-import { useStore } from '../../store/useStore';
-import { apiService } from '../../services/api';
+import { COVERAGE_ROWS, useTopSources } from '../../hooks/useCoverage';
 import { BarList } from '../ui/BarList';
 import { Panel, PanelMessage, SkeletonRows } from '../ui/Panel';
-
-const LIMIT = 9;
 
 export const TopSourcesPanel = ({
   themeCategory,
@@ -15,22 +9,14 @@ export const TopSourcesPanel = ({
   themeCategory: string | null;
   className?: string;
 }) => {
-  const { dateRange, dateWindowReady, eventRootCodes } = useStore();
-  const geoFilter = useScopedGeo();
-
-  const { data, isError } = useQuery({
-    queryKey: ['top-sources', dateRange, eventRootCodes, geoFilter, themeCategory],
-    queryFn: () => apiService.getTopSources(dateRange[0], dateRange[1], eventRootCodes, geoFilter, themeCategory, LIMIT),
-    enabled: dateWindowReady,
-    staleTime: 60_000,
-  });
+  const { data, isError } = useTopSources(themeCategory);
 
   return (
     <Panel title="Top sources" note="events" className={className}>
       {isError ? (
         <PanelMessage title="Sources didn’t load" detail="They will retry on the next refresh." />
       ) : !data ? (
-        <SkeletonRows rows={LIMIT} />
+        <SkeletonRows rows={COVERAGE_ROWS} />
       ) : data.data.length === 0 ? (
         <PanelMessage title="No sources in this range" detail="Widen the date range or clear a filter." />
       ) : (

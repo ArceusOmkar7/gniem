@@ -155,7 +155,7 @@ export const TrendingNewsFeed = ({ category, title, themeCategory, className = '
               return (
                 <li
                   key={event.global_event_id}
-                  className={`${GRID} relative text-ui transition-colors duration-100 @max-xl:py-2.5 @xl:h-8.5 ${
+                  className={`${GRID} relative text-ui transition-colors duration-100 @max-xl:py-2.5 @xl:h-8 ${
                     index >= phoneRows ? 'max-lg:hidden' : ''
                   } ${selectedEventId === event.global_event_id ? 'bg-accent-soft' : 'hover:bg-hover'}`}
                 >

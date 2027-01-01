@@ -8,6 +8,7 @@ import {
   COUNTRY_MAX_ZOOM,
   bubbleLabelLayout,
   bubbleLabelPaint,
+  anchorPaint,
   bubblePaint,
   leaderPaint,
   unusualRingPaint,
@@ -29,7 +30,7 @@ export const CountryBubbles = ({
   globeCenter,
   bounds,
   reserved,
-  show = true,
+  show = 'bubbles',
 }: {
   data: FeatureCollection<Point, CountryBubble>;
   zoom: number;
@@ -39,9 +40,11 @@ export const CountryBubbles = ({
   bounds?: Bounds;
   /** Corners taken by overlays. Nothing is drawn half-hidden behind them. */
   reserved?: Reserved[];
-  show?: boolean;
+  /** "names" swaps the bubbles for small anchor dots, for reading a heatmap. */
+  show?: 'bubbles' | 'names' | 'none';
 }) => {
-  const { isDarkTheme, onlyUnusual } = useStore();
+  const { isDarkTheme, onlyUnusual: filterUnusual } = useStore();
+  const onlyUnusual = filterUnusual && data.features.some((feature) => feature.properties.unusual);
 
   // Rounded: often enough to look continuous, rarely enough to stay cheap.
   const step = Math.round(Math.min(zoom, COUNTRY_MAX_ZOOM) * 8) / 8;
@@ -51,10 +54,11 @@ export const CountryBubbles = ({
     const features = step < COMPACT_ZOOM ? data.features.filter((f) => standsOut(f.properties)) : data.features;
     const projection =
       lon !== undefined && lat !== undefined ? globeProjection(step, [lon, lat]) : flatProjection(step);
-    return layoutBubbles({ ...data, features }, projection, step, { bounds, reserved });
-  }, [data, step, lon, lat, bounds, reserved]);
+    return layoutBubbles({ ...data, features }, projection, step, { bounds, reserved, namesOnly: show === 'names' });
+  }, [data, step, lon, lat, bounds, reserved, show]);
 
-  const marks = show ? 'visible' : 'none';
+  const marks = show === 'bubbles' ? 'visible' : 'none';
+  const names = show === 'none' ? 'none' : 'visible';
 
   return (
     <>
@@ -63,7 +67,7 @@ export const CountryBubbles = ({
           id="country-leaders"
           type="line"
           maxzoom={COUNTRY_MAX_ZOOM}
-          layout={{ visibility: marks }}
+          layout={{ visibility: names }}
           paint={leaderPaint(isDarkTheme, onlyUnusual)}
         />
       </Source>
@@ -83,13 +87,20 @@ export const CountryBubbles = ({
           layout={{ visibility: marks }}
           paint={bubblePaint(isDarkTheme, onlyUnusual)}
         />
+        <Layer
+          id="country-anchors"
+          type="circle"
+          maxzoom={COUNTRY_MAX_ZOOM}
+          layout={{ visibility: show === 'names' ? 'visible' : 'none' }}
+          paint={anchorPaint(isDarkTheme)}
+        />
       </Source>
       <Source id="country-labels-source" type="geojson" data={labels}>
         <Layer
           id="country-bubble-labels"
           type="symbol"
           maxzoom={COUNTRY_MAX_ZOOM}
-          layout={{ ...bubbleLabelLayout, visibility: marks }}
+          layout={{ ...bubbleLabelLayout, visibility: names }}
           paint={bubbleLabelPaint(isDarkTheme, onlyUnusual)}
         />
       </Source>

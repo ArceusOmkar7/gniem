@@ -116,7 +116,7 @@ export const IntelligencePanel = () => {
                     </button>
                   </>
                 )}
-                <span className="tabular-nums">{formatDate(selectedEvent.sql_date)}</span>
+                <span className="tabular-nums">on {formatDate(selectedEvent.sql_date)}</span>
               </p>
             </>
           ) : (

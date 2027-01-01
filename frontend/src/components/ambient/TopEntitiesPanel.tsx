@@ -1,32 +1,24 @@
 import { useMemo, useState } from 'react';
-import { useQueries, useQuery } from '@tanstack/react-query';
+import { useQueries } from '@tanstack/react-query';
 import { Building2, MapPin } from 'lucide-react';
 
-import { useScopedGeo } from '../../hooks/useScopedGeo';
-import { useStore } from '../../store/useStore';
-import { apiService } from '../../services/api';
+import { COVERAGE_ROWS, useTopEntities, type EntityKind } from '../../hooks/useCoverage';
 import { formatName } from '../../lib/format';
 import { BarList } from '../ui/BarList';
 import { Panel, PanelMessage, SkeletonRows } from '../ui/Panel';
 import { Segmented } from '../ui/Segmented';
 
-type Tab = 'people' | 'organizations' | 'cities';
+type Tab = EntityKind;
 type WikiSummary = {
   thumbnail?: { source: string };
   content_urls?: { desktop?: { page?: string } };
 } | null;
 
-const LIMIT = 9;
 const TABS: { value: Tab; label: string }[] = [
   { value: 'people', label: 'People' },
   { value: 'organizations', label: 'Orgs' },
   { value: 'cities', label: 'Cities' },
 ];
-const FETCHERS = {
-  people: apiService.getTopPeople,
-  organizations: apiService.getTopOrganizations,
-  cities: apiService.getTopCities,
-};
 
 const initials = (name: string) => {
   const words = name.split(' ').filter(Boolean);
@@ -57,16 +49,9 @@ export const TopEntitiesPanel = ({
   themeCategory: string | null;
   className?: string;
 }) => {
-  const { dateRange, dateWindowReady, eventRootCodes } = useStore();
-  const geoFilter = useScopedGeo();
   const [tab, setTab] = useState<Tab>('people');
 
-  const { data, isError } = useQuery({
-    queryKey: ['top-entities', tab, dateRange, eventRootCodes, geoFilter, themeCategory],
-    queryFn: () => FETCHERS[tab](dateRange[0], dateRange[1], eventRootCodes, geoFilter, themeCategory, LIMIT),
-    enabled: dateWindowReady,
-    staleTime: 60_000,
-  });
+  const { data, isError } = useTopEntities(tab, themeCategory);
 
   const entities = useMemo(() => data?.data ?? [], [data]);
 
@@ -108,7 +93,7 @@ export const TopEntitiesPanel = ({
       {isError ? (
         <PanelMessage title="Mentions didn’t load" detail="They will retry on the next refresh." />
       ) : !data ? (
-        <SkeletonRows rows={LIMIT} />
+        <SkeletonRows rows={COVERAGE_ROWS} />
       ) : items.length === 0 ? (
         <PanelMessage title="Nothing mentioned in this range" detail="Widen the date range or clear a filter." />
       ) : (

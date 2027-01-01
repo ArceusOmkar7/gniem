@@ -6,6 +6,7 @@ import { apiService } from '../services/api';
 import { useStore } from '../store/useStore';
 import type { MapAggregation } from '../types';
 import { useCountries } from './useCountries';
+import { useDateWindow } from './useDateWindow';
 import { useThreats } from './useThreats';
 import { useUnusualActivity } from './useUnusualActivity';
 
@@ -26,7 +27,8 @@ export function useCountryBubbles(themeCategory: string | null | undefined, enab
   const { dateRange, dateWindowReady, eventRootCodes, geoFilter } = useStore();
   const { nameOf } = useCountries();
   const { byCode } = useThreats();
-  const { codes: unusual } = useUnusualActivity();
+  const { codes } = useUnusualActivity();
+  const { isCurrent } = useDateWindow();
 
   const { data } = useQuery({
     queryKey: ['country-bubbles', dateRange, eventRootCodes, geoFilter, themeCategory],
@@ -59,10 +61,10 @@ export function useCountryBubbles(themeCategory: string | null | undefined, enab
             name: display.replace(/\s*\([A-Z0-9]{2,3}\)$/, ''),
             total,
             score: byCode.get(code)?.score ?? null,
-            unusual: unusual.has(code),
+            unusual: isCurrent && codes.has(code),
           },
         };
       }),
     };
-  }, [data, byCode, nameOf, unusual]);
+  }, [data, byCode, nameOf, codes, isCurrent]);
 }

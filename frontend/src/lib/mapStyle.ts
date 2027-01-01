@@ -149,7 +149,7 @@ export function popularPaint(isDark: boolean): NonNullable<CircleLayerSpecificat
 }
 
 /** Centred so Antarctica and the high Arctic, rather than people, fall off the edges. */
-const WORLD_CENTER: [number, number] = [12, 24];
+const WORLD_CENTER: [number, number] = [14, 31];
 
 /** Camera that shows every longitude once in a flat map of the given width. */
 /** The small map trades empty ocean and Arctic for room where the countries are. */
@@ -161,7 +161,8 @@ export const overviewView = (width: number) => ({
 export const worldView = (width: number) => ({
   // A phone is too narrow for every longitude; lean west so the Americas stay in.
   center: width < 480 ? ([2, 24] as [number, number]) : WORLD_CENTER,
-  zoom: Math.log2(width / 512),
+  // Trades the empty Pacific and the poles for room where countries crowd.
+  zoom: Math.log2(width / 512) + (width < 480 ? 0 : 0.3),
 });
 
 /** Past this zoom, country bubbles give way to the areas inside each country. */
@@ -220,6 +221,14 @@ export function bubblePaint(isDark: boolean, onlyUnusual = false): NonNullable<C
     'circle-stroke-color': ['case', ['>', score, 50], ink, water],
   };
 }
+
+/** A pin-prick that ties each name to its country without hiding the heat. */
+export const anchorPaint = (isDark: boolean): NonNullable<CircleLayerSpecification['paint']> => ({
+  'circle-radius': 1.75,
+  'circle-color': mapPalette(isDark).ink,
+  'circle-stroke-width': 1,
+  'circle-stroke-color': mapPalette(isDark).space,
+});
 
 export function unusualRingPaint(isDark: boolean): NonNullable<CircleLayerSpecification['paint']> {
   return {

@@ -27,7 +27,7 @@ const LINE_HEIGHT = 14;
 const CHAR_WIDTH = 6.4;
 const LABEL_GAP = 6;
 /** How far from its bubble a label may sit. Past the first distance it gets a leader line. */
-const DISTANCES = [0, 12, 22, 34, 48, 64, 80];
+const DISTANCES = [0, 12, 22, 34, 46];
 const DIRECTIONS = [0, 180, 90, 270, 45, 135, 315, 225, 20, 160, 200, 340, 65, 115, 245, 295].map((degrees) => (degrees * Math.PI) / 180);
 
 const LEFT_FIRST = DIRECTIONS.map((angle) => Math.PI - angle);
@@ -125,6 +125,22 @@ const priority = ({ score, total, unusual }: CountryBubble) =>
 /** West, south, east, north. */
 export type Bounds = [number, number, number, number];
 
+const standsOut = ({ score, unusual }: CountryBubble) => (score ?? 0) > 50 || unusual;
+
+/**
+ * The middle of countries so large that their events sit far from it (most
+ * Canadian events hug the US border). Keyed by GDELT's FIPS codes.
+ */
+const MIDDLES: Record<string, [number, number]> = {
+  CA: [-106, 60],
+  US: [-99, 40],
+  RS: [92, 63],
+  CH: [103, 37],
+  BR: [-53, -10],
+  AS: [134, -25],
+  KZ: [67, 48],
+};
+
 /** An overlay corner, in pixels, that bubbles and names keep out of. */
 export type Reserved = { corner: 'top-left' | 'bottom-left'; width: number; height: number };
 
@@ -142,7 +158,8 @@ export function layoutBubbles(
   {
     bounds,
     reserved = [],
-  }: { bounds?: Bounds; reserved?: Reserved[] } = {}
+    namesOnly = false,
+  }: { bounds?: Bounds; reserved?: Reserved[]; namesOnly?: boolean } = {}
 ) {
   // Labels stay inside the frame when the caller knows what it is.
   const topLeft = bounds && map.to([bounds[0], bounds[3]]);
@@ -165,11 +182,16 @@ export function layoutBubbles(
     corners.some((box) => x > box.left && x < box.right && y > box.top && y < box.bottom);
 
   const nodes = data.features
+    .map((feature) => {
+      // Over a heatmap a name marks the country, not where its events happen to cluster.
+      const middle = namesOnly && MIDDLES[feature.properties.code];
+      return middle ? { ...feature, geometry: { ...feature.geometry, coordinates: middle } } : feature;
+    })
     .filter(({ geometry }) => map.shows(geometry.coordinates) && !covered(map.to(geometry.coordinates)))
     .map((feature) => {
       const home = map.to(feature.geometry.coordinates);
       const { total, unusual } = feature.properties;
-      const r = countryRadius(total, zoom) + (unusual ? UNUSUAL_RING : 0);
+      const r = namesOnly ? 3 : countryRadius(total, zoom) + (unusual ? UNUSUAL_RING : 0);
       return { props: feature.properties, home, ...home, r };
     });
 
@@ -259,7 +281,7 @@ export function layoutBubbles(
       if (labels.length === before) missed.push(node);
     }
     const length = drawn.reduce((sum, [from, to]) => sum + Math.hypot(to.x - from.x, to.y - from.y), 0);
-    return { labels, leaders, missed, cost: missed.length * MISSED_COST + length };
+    return { labels, leaders, missed, cost: missed.reduce((sum, { props }) => sum + (standsOut(props) ? 4 : 1) * MISSED_COST, length) };
   };
 
   // A name that found no room goes first on the next try; the tidiest map wins.

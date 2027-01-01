@@ -2,7 +2,7 @@
 // eslint-disable-next-line react-refresh/only-export-components -- the vocabulary belongs with its mark
 export const KINDS = {
   conflict: { label: 'Conflict', mark: 'rotate-45 rounded-[1.5px] bg-conflict' },
-  neutral: { label: 'Neutral', mark: 'rounded-full border-[1.5px] border-neutral' },
+  neutral: { label: 'Neutral', mark: 'rounded-[1.5px] bg-neutral scale-90' },
   cooperative: { label: 'Cooperative', mark: 'rounded-full bg-coop' },
 };
 export type Kind = keyof typeof KINDS;
