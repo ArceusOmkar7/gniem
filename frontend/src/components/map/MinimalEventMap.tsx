@@ -4,6 +4,7 @@ import type { MapMouseEvent, MapRef, ViewState } from 'react-map-gl/mapbox';
 import { Globe } from 'lucide-react';
 
 import { useCountryBubbles, type CountryBubble } from '../../hooks/useCountryBubbles';
+import { useIsPhone } from '../../hooks/useIsPhone';
 import { useStore } from '../../store/useStore';
 import { COUNTRY_MAX_ZOOM, MAP_FONT, mapPalette, showBaseCountryLabels, tuneBasemap, overviewView } from '../../lib/mapStyle';
 import { BubbleTooltip, type HoveredBubble } from './BubbleTooltip';
@@ -18,7 +19,8 @@ const HAS_TOKEN = typeof TOKEN === 'string' && TOKEN.trim().length > 0;
 const FOCUS_ZOOM = 3;
 /** Overlay corners in px: the key, Mapbox's logo, and the button that joins them over a close-up. */
 const LOGO: Reserved = { corner: 'bottom-left', width: 104, height: 36 };
-const KEY: Reserved[] = [{ corner: 'top-left', width: 156, height: 152 }, LOGO];
+const KEY: Reserved[] = [{ corner: 'top-left', width: 156, height: 178 }, LOGO];
+const NOTHING: Reserved[] = [LOGO];
 const WITH_BUTTON: Reserved[] = [...KEY, { corner: 'top-right', width: 210, height: 50 }];
 
 type MinimalEventMapProps = {
@@ -44,6 +46,7 @@ export const MinimalEventMap = ({ themeCategory, className = '' }: MinimalEventM
     setBounds((prev) => (prev?.every((edge, i) => edge === next[i]) ? prev : next));
   };
   const palette = mapPalette(isDarkTheme);
+  const isPhone = useIsPhone();
 
   const focused = !!selectedCountry && worldFor !== selectedCountry;
   const center = useMemo(
@@ -100,6 +103,9 @@ export const MinimalEventMap = ({ themeCategory, className = '' }: MinimalEventM
             localFontFamily={MAP_FONT}
             maxZoom={COUNTRY_MAX_ZOOM}
             scrollZoom={false}
+            // On a phone the page has to keep scrolling under the finger.
+            dragPan={!isPhone}
+            touchZoomRotate={!isPhone}
             attributionControl={false}
             dragRotate={false}
             touchPitch={false}
@@ -127,7 +133,7 @@ export const MinimalEventMap = ({ themeCategory, className = '' }: MinimalEventM
             <NavigationControl position="top-right" showCompass={false} />
             <AttributionControl compact />
             <SelectedCountry />
-            <CountryBubbles data={bubbles} zoom={zoom} bounds={bounds} reserved={focused ? WITH_BUTTON : KEY} />
+            <CountryBubbles data={bubbles} zoom={zoom} bounds={bounds} reserved={isPhone ? NOTHING : focused ? WITH_BUTTON : KEY} />
           </Map>
         )}
         <BubbleTooltip hovered={hovered} />
@@ -137,7 +143,7 @@ export const MinimalEventMap = ({ themeCategory, className = '' }: MinimalEventM
             Show the world
           </button>
         )}
-        {HAS_TOKEN && <CountryKey zoom={zoom} className="absolute top-3 left-3 z-10" />}
+        {HAS_TOKEN && <CountryKey zoom={zoom} className="absolute top-3 left-3 z-10 max-lg:hidden" />}
     </section>
   );
 };

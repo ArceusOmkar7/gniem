@@ -2,7 +2,7 @@ import { useMemo, useState } from 'react';
 import { useQueries } from '@tanstack/react-query';
 import { Building2, MapPin } from 'lucide-react';
 
-import { COVERAGE_ROWS, useTopEntities, type EntityKind } from '../../hooks/useCoverage';
+import { COVERAGE_ROWS, useCoverageChange, useTopEntities, type EntityKind } from '../../hooks/useCoverage';
 import { formatName } from '../../lib/format';
 import { BarList } from '../ui/BarList';
 import { Panel, PanelMessage, SkeletonRows } from '../ui/Panel';
@@ -52,6 +52,7 @@ export const TopEntitiesPanel = ({
   const [tab, setTab] = useState<Tab>('people');
 
   const { data, isError } = useTopEntities(tab, themeCategory);
+  const changeOf = useCoverageChange(tab, themeCategory);
 
   const entities = useMemo(() => data?.data ?? [], [data]);
 
@@ -79,6 +80,7 @@ export const TopEntitiesPanel = ({
       key: item.name,
       label: name,
       value: item.count,
+      change: changeOf(item.name, item.count),
       href: wiki?.content_urls?.desktop?.page,
       leading: <Avatar name={name} tab={tab} image={wiki?.thumbnail?.source} />,
     };
@@ -97,7 +99,7 @@ export const TopEntitiesPanel = ({
       ) : items.length === 0 ? (
         <PanelMessage title="Nothing mentioned in this range" detail="Widen the date range or clear a filter." />
       ) : (
-        <BarList color="bg-violet" items={items} unit={tab === 'cities' ? 'events' : 'mentions'} />
+        <BarList items={items} unit={tab === 'cities' ? 'events' : 'mentions'} />
       )}
     </Panel>
   );

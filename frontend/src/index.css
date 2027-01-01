@@ -51,8 +51,10 @@
   --color-conflict-fill: #e96f5f;
   --color-elevated-fill: #e89b4c;
 
-  /* Data. Red, orange and yellow only ever mean conflict and threat; violet is
-     the coverage itself: who is named and in what tone; teal is volume. */
+  /* Data, one meaning each. Red, orange and yellow: threat. Plum: conflict events.
+     Green: cooperation. Sand: how much there is of anything. Teal is for controls. */
+  --color-clash: #c98bc4;
+  --color-volume: #c4ab84;
   --color-conflict: #f5806f;
   --color-elevated: #f0a860;
   --color-elevated-deep: #ffc680;
@@ -94,7 +96,7 @@
   --color-line-strong: #cdbda5;
 
   --color-edge: #bdab91;
-  --color-well: #ebe0cf;
+  --color-well: #f2e9db;
   --color-selected: #fffdf9;
   --color-selected-ink: #2a211a;
 
@@ -112,6 +114,8 @@
   --color-conflict-fill: #d8523f;
   --color-elevated-fill: #e5933a;
 
+  --color-clash: #8e4488;
+  --color-volume: #b0925f;
   --color-conflict: #b73a2d;
   --color-elevated: #a2520c;
   --color-elevated-deep: #7a3c04;

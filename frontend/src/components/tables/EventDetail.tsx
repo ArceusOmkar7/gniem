@@ -7,7 +7,7 @@ import { useStore } from '../../store/useStore';
 import { countryLabel, useCountries } from '../../hooks/useCountries';
 import { QUAD_CLASS_LABELS, actorText, cleanGkgTheme } from '../../lib/gdelt-lookups';
 import { formatName, formatPercent, formatSigned, hostname } from '../../lib/format';
-import { goldsteinLabel, signText, toneLabel } from '../../lib/severity';
+import { goldsteinLabel, toneLabel } from '../../lib/severity';
 import type { Event, EventAnalysis } from '../../types';
 import { ToneScale } from '../ambient/SentimentPanel';
 import { KindMark } from '../ui/KindMark';
@@ -50,7 +50,7 @@ export const EventDetail = ({ event }: { event: Event }) => {
           </span>
           <span className="tabular-nums">
             <span className="text-base font-semibold text-ink">{formatSigned(goldstein)}</span>
-            <span className={`ml-2 ${goldstein >= -2 && goldstein <= 2 ? 'text-ink-2' : signText(goldstein)}`}>
+            <span className="ml-2 text-ink-2">
               {goldsteinLabel(goldstein)}
             </span>
           </span>
@@ -76,7 +76,7 @@ export const EventDetail = ({ event }: { event: Event }) => {
           </Fact>
           {currentAnalysis && (
             <Fact label="Sentiment of the article">
-              <span className={SENTIMENT_TEXT[currentAnalysis.sentiment]}>{currentAnalysis.sentiment}</span>
+              {currentAnalysis.sentiment}
             </Fact>
           )}
           <Fact label="Coverage">
@@ -194,12 +194,6 @@ const AnalysisEntities = ({ analysis }: { analysis: EventAnalysis }) => {
       </div>
     </PanelSection>
   );
-};
-
-const SENTIMENT_TEXT: Record<EventAnalysis['sentiment'], string> = {
-  Positive: 'text-good',
-  Neutral: 'text-ink',
-  Negative: 'text-conflict',
 };
 
 const hideOnError = (event: React.SyntheticEvent<HTMLImageElement>) => {

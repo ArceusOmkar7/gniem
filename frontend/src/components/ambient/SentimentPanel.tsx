@@ -7,7 +7,7 @@ import { GLOSSARY } from '../../lib/glossary';
 import { Panel, PanelMessage, SkeletonRows } from '../ui/Panel';
 
 const PARTS = [
-  { key: 'hostile', label: 'Conflict', note: 'Verbal or material', bar: 'bg-conflict-fill', kind: 'conflict' },
+  { key: 'hostile', label: 'Conflict', note: 'Verbal or material', bar: 'bg-clash', kind: 'conflict' },
   { key: 'neutral', label: 'Neutral', note: 'Statements and talks', bar: 'bg-neutral', kind: 'neutral' },
   { key: 'positive', label: 'Cooperative', note: 'Aid, agreements', bar: 'bg-coop', kind: 'cooperative' },
 ] as const;

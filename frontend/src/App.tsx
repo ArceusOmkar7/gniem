@@ -63,6 +63,8 @@ function App() {
     geoFilter,
     setGeoFilter,
     scope,
+    onlyUnusual,
+    setOnlyUnusual,
     selectedCountry,
     setSelectedEvent,
     isDarkTheme,
@@ -172,6 +174,7 @@ function App() {
     geoFilter.countryCode ?? scope,
     geoFilter.stateName,
     geoFilter.cityName,
+    onlyUnusual,
   ].filter(Boolean).length;
   const isFiltered = activeFilterCount > 0;
   const clearFilters = () => {
@@ -180,6 +183,7 @@ function App() {
     setActiveThemeCategory(null);
     setGeoFilter({ countryCode: null, stateName: null, cityName: null });
     if (scope) setSelectedEvent(null);
+    setOnlyUnusual(false);
   };
 
   const categoryLabel = CATEGORIES.find((category) => category.value === activeCategory)?.label ?? 'All';
@@ -302,7 +306,7 @@ function App() {
                 }
               />
               <CountryTable className="lg:hidden" />
-              <MinimalEventMap themeCategory={activeThemeCategory} className="hidden min-h-64 flex-[1.15] lg:block 2xl:flex-[1.7]" />
+              <MinimalEventMap themeCategory={activeThemeCategory} className="h-56 min-h-56 lg:h-auto lg:min-h-64 lg:flex-[1.15] 2xl:flex-[1.7]" />
               <Timeline themeCategory={activeThemeCategory} className="shrink-0" />
               <TrendingNewsFeed
                 category={activeCategory}

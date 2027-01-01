@@ -15,10 +15,10 @@
 ## Critical Rules
 - **Label Mapping:** Always use `lib/gdelt-lookups.ts` for CAMEO codes, QuadClass, and actor types. NEVER hardcode labels in components.
 - **Color System:** use the tokens in `src/index.css`; map paint is mirrored in `src/lib/mapStyle.ts`.
-  - Red (`conflict`), orange (`elevated`), yellow (`caution`): conflict and threat only.
-  - Green (`coop`, `good`): cooperative events and healthy states.
-  - Teal (`accent`): interaction and event volume.
-  - Mauve (`violet`): people named in the coverage.
+  - Red (`conflict`), orange (`elevated`), yellow (`caution`): threat level and failures only.
+  - Plum (`clash`): conflict events. Green (`coop`): cooperative events.
+  - Sand (`volume`): amounts of anything, in bars, lines and the heatmap.
+  - Teal (`accent`): controls, links and selection, never data.
   - Event kinds also have a shape (`KindMark`): diamond for conflict, square for neutral, circle for cooperative.
 - **Layout:** the page is one workspace of panes split by hairlines, not cards. The country table sits on the right; an open country or event takes its place, so nothing else moves.
 - **Scope:** opening a country sets `scope` in the store. Lists and charts read it through `useScopedGeo()`; the map and the country table do not.

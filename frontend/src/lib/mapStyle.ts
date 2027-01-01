@@ -9,14 +9,17 @@ type MapPalette = {
   land: string;
   water: string;
   space: string;
-  /** Event density, low to high: a hue found nowhere else on the map. */
+  /** Event density, low to high, in the volume hue. */
   ramp: [string, string, string, string, string];
   volume: string;
   /** Countries below an elevated threat score. */
   quiet: string;
   quietEdge: string;
+  /** Critical threat. */
   conflict: string;
   elevated: string;
+  /** Conflict events. */
+  clash: string;
   coop: string;
   neutral: string;
   outline: string;
@@ -29,12 +32,13 @@ const DARK: MapPalette = {
   land: '#463c32',
   water: '#1b302d',
   space: '#1a1613',
-  ramp: ['#bd78a4', '#d9789a', '#ee8d80', '#fbc18a', '#fff3d6'],
-  volume: '#6fcdb7',
+  ramp: ['#8a7250', '#b4956a', '#d8bd8c', '#f1dfb9', '#fffaf0'],
+  volume: '#c4ab84',
   quiet: '#8b7e6c',
   quietEdge: '#d2c2aa',
   conflict: '#f0705f',
   elevated: '#f0a24f',
+  clash: '#c98bc4',
   coop: '#8dc77a',
   neutral: '#b5a797',
   outline: '#1b302d',
@@ -47,12 +51,13 @@ const LIGHT: MapPalette = {
   land: '#fdf9f1',
   water: '#bddcd4',
   space: '#f5eee2',
-  ramp: ['#c98fd0', '#aa5fb4', '#87409a', '#61277a', '#3a1250'],
-  volume: '#0f7a6b',
+  ramp: ['#dcc194', '#c49f63', '#a27a3e', '#765324', '#462d10'],
+  volume: '#a07f49',
   quiet: '#cdbfa9',
   quietEdge: '#7d6c57',
   conflict: '#d6493a',
   elevated: '#ea9436',
+  clash: '#8e4488',
   coop: '#3f7a34',
   neutral: '#8a7c6b',
   outline: '#ffffff',
@@ -84,7 +89,7 @@ const WEIGHT: ExpressionSpecification = [
 
 export function heatmapPaint(isDark: boolean): NonNullable<HeatmapLayerSpecification['paint']> {
   const { ramp } = mapPalette(isDark);
-  const alphas = [0.36, 0.68, 0.82, 0.92, 0.97];
+  const alphas = [0.45, 0.7, 0.82, 0.92, 0.97];
   return {
     'heatmap-weight': WEIGHT,
     'heatmap-intensity': ['interpolate', ['linear'], ['zoom'], 0, 0.3, 1, 0.25, 2, 0.55, 4, 0.9, 9, 1.4],
@@ -124,11 +129,11 @@ export function volumeCirclePaint(isDark: boolean): NonNullable<CircleLayerSpeci
 
 /** Individual events, coloured by Goldstein scale. */
 export function eventCirclePaint(isDark: boolean, selectedId: number | null): NonNullable<CircleLayerSpecification['paint']> {
-  const { conflict, coop, neutral, outline, ink } = mapPalette(isDark);
+  const { clash, coop, neutral, outline, ink } = mapPalette(isDark);
   const isSelected: ExpressionSpecification = ['==', ['to-number', ['get', 'global_event_id']], selectedId ?? -1];
   const goldstein: ExpressionSpecification = ['coalesce', ['get', 'goldstein_scale'], 0];
   return {
-    'circle-color': ['case', ['<', goldstein, -2], conflict, ['>', goldstein, 2], coop, neutral],
+    'circle-color': ['case', ['<', goldstein, -2], clash, ['>', goldstein, 2], coop, neutral],
     'circle-radius': [
       'interpolate', ['linear'], ['ln', ['+', ['coalesce', ['get', 'num_mentions'], 0], 1]],
       0, 6,
@@ -241,6 +246,8 @@ export const bubbleLabelLayout: NonNullable<SymbolLayerSpecification['layout']> 
   'text-size': 11.5,
   'text-anchor': ['get', 'anchor'],
   'text-max-width': 20,
+  'text-justify': 'auto',
+  'text-line-height': 1.1,
   'text-allow-overlap': true,
   'text-ignore-placement': true,
 };

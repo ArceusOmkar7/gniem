@@ -19,9 +19,9 @@ const ITERATIONS = 90;
 /** Pull towards the true position on every step, so bubbles only move as far as they must. */
 const HOME_PULL = 0.04;
 
-const RETRIES = 120;
+const RETRIES = 400;
 /** A missing name is as bad as this many pixels of leader line. */
-const MISSED_COST = 60;
+const MISSED_COST = 110;
 /** So is a name closer to a neighbour's marker than to its own. */
 const CONFUSING_COST = 90;
 
@@ -143,6 +143,8 @@ type Options = {
   reserved?: Reserved[];
   /** Names only, each beside its country's centre, for use over the heatmap. */
   namesOnly?: boolean;
+  /** Country in close-up. Its neighbours' names point away from its outline. */
+  focus?: string | null;
 };
 type Layout = {
   bubbles: FeatureCollection<Point, CountryBubble>;
@@ -156,6 +158,9 @@ const seeded = () => {
   return () => (state = (state * 16807) % 2147483647) / 2147483647;
 };
 
+/** One line, or two where a long name has a space to break at, as on a printed map. */
+const wrappings = (name: string) => (name.length >= 11 && name.includes(' ') ? [name, name.replace(' ', '\n')] : [name]);
+
 /** An overlay corner, in pixels, that bubbles and names keep out of. */
 export type Reserved = { corner: 'top-left' | 'top-right' | 'bottom-left'; width: number; height: number };
 
@@ -163,7 +168,7 @@ export type Reserved = { corner: 'top-left' | 'top-right' | 'bottom-left'; width
 const CLEARANCE = 5;
 /** With a leader line, this much room from other markers is enough to avoid doubt. */
 const CLEAR_OF_OTHERS = 13;
-const CLEAR_OF_SILENT = 24;
+const CLEAR_OF_SILENT = 17;
 
 /**
  * @param zoom sizes the bubbles; `map` decides where they go.
@@ -176,6 +181,7 @@ export function layoutBubbles(
     bounds,
     reserved = [],
     namesOnly = false,
+    focus,
   }: Options = {}
 ): Layout {
   // Labels stay inside the frame when the caller knows what it is.
@@ -238,6 +244,7 @@ export function layoutBubbles(
   }
 
   type Node = (typeof nodes)[number];
+  const center = focus ? nodes.find((node) => node.props.code === focus) : undefined;
   const place = (order: Node[], directions: number[], silent: Set<Node>) => {
     const leaders: Feature<LineString, Leader>[] = [];
     // Mapbox's attribution button occupies the bottom-right corner.
@@ -251,30 +258,32 @@ export function layoutBubbles(
     let confusion = 0;
 
     for (const node of order) {
-      const width = textWidth(node.props.name);
 
       // A marker outside the frame needs no name, and its line would lead nowhere.
       if (leavesFrame({ left: node.x, right: node.x, top: node.y, bottom: node.y })) continue;
 
       if (silent.has(node)) continue;
       const before = labels.length;
-      placement: for (const tolerant of standsOut(node.props) ? [false, true] : [false]) for (const distance of DISTANCES) {
-        for (const angle of directions) {
+      placement: for (const tolerant of standsOut(node.props) ? [false, true] : [false]) for (const text of wrappings(node.props.name)) for (const distance of DISTANCES) {
+        const lines = text.split('\n');
+        const width = Math.max(...lines.map(textWidth));
+        const height = LINE_HEIGHT * lines.length;
+        for (const angle of center && node.x < center.x ? LEFT_FIRST : directions) {
           const cos = Math.cos(angle);
           const reach = node.r + LABEL_GAP + distance;
           const at = {
             x: node.x + cos * reach,
-            y: node.y + Math.sin(angle) * (reach + (Math.abs(cos) < 0.1 ? LINE_HEIGHT / 2 - 2 : 0)),
+            y: node.y + Math.sin(angle) * (reach + (Math.abs(cos) < 0.1 ? height / 2 - 2 : 0)),
           };
           const anchor = cos > 0.1 ? 'left' : cos < -0.1 ? 'right' : 'center';
           const left = anchor === 'left' ? at.x : anchor === 'right' ? at.x - width : at.x - width / 2;
-          const box = { left, right: left + width, top: at.y - LINE_HEIGHT / 2, bottom: at.y + LINE_HEIGHT / 2 };
+          const box = { left, right: left + width, top: at.y - height / 2, bottom: at.y + height / 2 };
           if (leavesFrame(box)) continue;
           if (placed.some((other) => boxesOverlap(box, other)) || nodes.some((other) => other !== node && boxHitsCircle(box, other, CLEARANCE)))
             continue;
           // A name must not look as if it belongs to some other marker, least of all one without a name.
           if (nodes.some((other) => other !== node && silent.has(other) && boxHitsCircle(box, other, CLEAR_OF_SILENT))) continue;
-          const confusing = nodes.some((other) => other !== node && boxHitsCircle(box, other, distance ? Math.min(LABEL_GAP + distance + 1, CLEAR_OF_OTHERS) : CLEAR_OF_OTHERS - 2));
+          const confusing = nodes.some((other) => other !== node && boxHitsCircle(box, other, distance ? Math.min(LABEL_GAP + distance + 1, CLEAR_OF_OTHERS) : CLEAR_OF_OTHERS - 7));
           if (confusing && !tolerant) continue;
           if (drawn.some(([from, to]) => segmentHitsBox(from, to, box))) continue;
 
@@ -294,7 +303,7 @@ export function layoutBubbles(
           labels.push({
             type: 'Feature',
             geometry: { type: 'Point', coordinates: map.from(at) },
-            properties: { name: node.props.name, anchor, unusual: node.props.unusual },
+            properties: { name: text, anchor, unusual: node.props.unusual },
           });
           if (distance > 0) {
             drawn.push([edge, end]);
@@ -311,23 +320,30 @@ export function layoutBubbles(
   };
 
   // A name that found no room goes first on the next try; the tidiest map wins.
-  let order = [...nodes].sort((a, b) => priority(b.props) - priority(a.props));
+  const order = [...nodes].sort((a, b) => priority(b.props) - priority(a.props));
   const random = seeded();
   const search = (silent: Set<Node>) => {
     let best = place(order, DIRECTIONS, silent);
-    let missed = best.missed;
+    let bestOrder = order;
     for (let attempt = 0; attempt < RETRIES && best.cost > 0; attempt++) {
-      const failed = missed;
-      // Names that failed go first. The rest swap places now and then, to get out of dead ends.
-      order = [...failed, ...order.filter((node) => !failed.includes(node))];
-      for (let swap = 0; swap < attempt % 4; swap++) {
-        const a = Math.floor(random() * order.length);
-        const b = Math.floor(random() * order.length);
-        [order[a], order[b]] = [order[b], order[a]];
+      // Climb from the best order so far: failed names first, or a few random swaps.
+      const next = [...bestOrder];
+      if (attempt % 3 === 0 && best.missed.length > 0) {
+        const pick = best.missed[Math.floor(random() * best.missed.length)];
+        next.splice(next.indexOf(pick), 1);
+        next.splice(Math.floor(random() * 6), 0, pick);
+      } else {
+        for (let swap = 0; swap <= attempt % 3; swap++) {
+          const a = Math.floor(random() * next.length);
+          const b = Math.floor(random() * next.length);
+          [next[a], next[b]] = [next[b], next[a]];
+        }
       }
-      const next = place(order, attempt % 3 === 2 ? LEFT_FIRST : DIRECTIONS, silent);
-      if (next.cost < best.cost) best = next;
-      missed = next.missed;
+      const result = place(next, attempt % 4 === 3 ? LEFT_FIRST : DIRECTIONS, silent);
+      if (result.cost <= best.cost) {
+        best = result;
+        bestOrder = next;
+      }
     }
     return best;
   };

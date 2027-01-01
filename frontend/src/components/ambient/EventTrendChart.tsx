@@ -1,5 +1,6 @@
 import { ResponsiveContainer, AreaChart, Area, XAxis, YAxis, Tooltip, CartesianGrid } from 'recharts';
 
+import { usePreviousWindow } from '../../hooks/usePreviousWindow';
 import { useDailyTrend } from '../../hooks/useDailyTrend';
 import { formatCompact, formatDate, formatDay, formatPercent } from '../../lib/format';
 import { Panel, PanelMessage } from '../ui/Panel';
@@ -7,11 +8,11 @@ import { axisProps, cursorProps, yAxis } from '../../lib/chart';
 import { ChartTooltip } from '../ui/ChartTooltip';
 
 const SERIES = [
-  { key: 'total', label: 'All events', color: 'var(--color-accent)' },
-  { key: 'conflict', label: 'Conflict', color: 'var(--color-conflict)' },
+  { key: 'total', label: 'All events', color: 'var(--color-volume)' },
+  { key: 'conflict', label: 'Conflict', color: 'var(--color-clash)' },
 ] as const;
 
-type TrendPoint = { date: string; total: number; conflict: number };
+type TrendPoint = { date: string; total: number; conflict: number; before?: number };
 
 const TrendTooltip = ({ active, payload }: { active?: boolean; payload?: { payload: TrendPoint }[] }) => {
   const point = payload?.[0]?.payload;
@@ -21,6 +22,7 @@ const TrendTooltip = ({ active, payload }: { active?: boolean; payload?: { paylo
       title={formatDate(point.date)}
       rows={[
         ...SERIES.map((s) => ({ label: s.label, value: point[s.key].toLocaleString(), color: s.color })),
+        ...(point.before != null ? [{ label: 'Period before', value: point.before.toLocaleString() }] : []),
         { label: 'Conflict share', value: point.total ? formatPercent(point.conflict / point.total) : '–' },
       ]}
     />
@@ -35,6 +37,9 @@ export const EventTrendChart = ({
   className?: string;
 }) => {
   const { data, isError } = useDailyTrend(themeCategory);
+  const { range } = usePreviousWindow();
+  const { data: before } = useDailyTrend(themeCategory, range);
+  const points = data?.data.map((day, i) => ({ ...day, before: before?.data[i]?.total }));
 
   // Under a conflict filter the two lines are the same line, so draw it once.
   const onlyConflict = !!data?.data.length && data.data.every((day) => day.total === day.conflict);
@@ -54,6 +59,12 @@ export const EventTrendChart = ({
               {s.label}
             </li>
           ))}
+          {before && (
+            <li className="flex items-center gap-2">
+              <span className="w-3 border-t border-dashed border-ink-3" />
+              Period before
+            </li>
+          )}
         </ul>
       }
     >
@@ -66,7 +77,7 @@ export const EventTrendChart = ({
           <PanelMessage title="No events match these filters" detail="Widen the date range or clear a filter." />
         ) : (
           <ResponsiveContainer width="100%" height="100%" minHeight={240}>
-            <AreaChart data={data.data} margin={{ top: 8, right: 12, left: 0, bottom: 0 }}>
+            <AreaChart data={points} margin={{ top: 8, right: 12, left: 0, bottom: 0 }}>
               <CartesianGrid stroke="var(--color-line)" vertical={false} />
               <XAxis
                 {...axisProps}
@@ -76,8 +87,20 @@ export const EventTrendChart = ({
                 minTickGap={32}
                 interval="preserveStartEnd"
               />
-              <YAxis {...axisProps} {...yAxis(data.data.map((d) => d.total), 5)} tickFormatter={formatCompact} width={48} />
+              <YAxis {...axisProps} {...yAxis([...data.data, ...(before?.data ?? [])].map((d) => d.total), 5)} tickFormatter={formatCompact} width={48} />
               <Tooltip content={<TrendTooltip />} cursor={cursorProps} isAnimationActive={false} />
+              {before && (
+                <Area
+                  type="linear"
+                  dataKey="before"
+                  stroke="var(--color-ink-3)"
+                  strokeWidth={1.25}
+                  strokeDasharray="4 4"
+                  fill="none"
+                  activeDot={false}
+                  isAnimationActive={false}
+                />
+              )}
               {series.map((s) => (
                 <Area
                   key={s.key}

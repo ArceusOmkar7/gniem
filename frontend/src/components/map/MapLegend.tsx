@@ -16,6 +16,8 @@ const SizeSwatch = ({ diameter }: { diameter: number }) => (
   <span className="block shrink-0 rounded-full border border-ink-3" style={{ width: diameter, height: diameter }} />
 );
 
+const SIZES = [2500, 500];
+
 /** One key for country bubbles, on both maps. Narrow enough to sit over open ocean. */
 export const CountryKey = ({ zoom, className = '' }: { zoom: number; className?: string }) => {
   const { isDarkTheme } = useStore();
@@ -28,11 +30,20 @@ export const CountryKey = ({ zoom, className = '' }: { zoom: number; className?:
       <Key mark={<span className="rounded-full ring-1 ring-ink"><Swatch color={palette.elevated} diameter={9} /></span>}>Elevated {range('51+')}</Key>
       <Key mark={<QuietSwatch />}>Lower</Key>
       {isCurrent && <Key mark={<UnusualMark />}>Unusual</Key>}
-      <li className="mt-0.5 flex items-center gap-1.5 border-t border-line pt-2 text-xs whitespace-nowrap text-ink-3 tabular-nums">
-        <span className="flex min-w-4 shrink-0 justify-center">
-          <SizeSwatch diameter={countryRadius(1000, zoom) * 2} />
+      <li className="mt-0.5 flex items-center gap-2.5 border-t border-line pt-2 text-xs whitespace-nowrap text-ink-3 tabular-nums">
+        {/* Nested, like the scale on a printed map. */}
+        <span className="relative shrink-0" style={{ width: countryRadius(SIZES[0], zoom) * 2, height: countryRadius(SIZES[0], zoom) * 2 }}>
+          {SIZES.map((size) => (
+            <span key={size} className="absolute bottom-0 left-1/2 -translate-x-1/2">
+              <SizeSwatch diameter={countryRadius(size, zoom) * 2} />
+            </span>
+          ))}
         </span>
-        1,000 events
+        <span>
+          {SIZES.map((size) => size.toLocaleString()).reverse().join(' and ')}
+          <br />
+          events
+        </span>
       </li>
     </ul>
   );
@@ -70,7 +81,7 @@ export const MapLegend = ({ zoom, isAggregated }: { zoom: number; isAggregated: 
       <h2 className="text-ui font-medium text-ink">Goldstein score</h2>
       <ul className="mt-2.5 flex flex-col gap-2 text-xs">
         {[
-          { label: 'Conflict', note: 'below −2', color: palette.conflict },
+          { label: 'Conflict', note: 'below −2', color: palette.clash },
           { label: 'Neutral', note: '−2 to 2', color: palette.neutral },
           { label: 'Cooperative', note: 'above 2', color: palette.coop },
         ].map((entry) => (
@@ -87,7 +98,7 @@ export const MapLegend = ({ zoom, isAggregated }: { zoom: number; isAggregated: 
   if (isAggregated && mapMode === 'heatmap') {
     return (
       <p className="absolute bottom-4 left-4 z-10 flex min-h-8 items-center gap-x-4 rounded-control border border-line bg-panel px-3 text-xs text-ink max-sm:flex-col max-sm:items-start max-sm:gap-y-1.5 max-sm:py-2.5">
-        Where events cluster
+        Events per area
         <span className="flex items-center gap-2 text-ink-3">
           Low
           <span className="h-2 w-28 rounded-full" style={{ background: rampGradient(isDarkTheme) }} />

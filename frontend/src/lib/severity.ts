@@ -31,11 +31,6 @@ export function toneLabel(tone: number): string {
   return 'Severely hostile';
 }
 
-export function signText(value: number | null | undefined): string {
-  if (!value) return 'text-ink';
-  return value < 0 ? 'text-conflict' : 'text-good';
-}
-
 /** The three parts of a threat score in points, as the backend's compute_risk_score adds them up. */
 export function threatParts(conflictRatio: number, goldstein: number | null | undefined, tone: number | null | undefined) {
   const clamp = (value: number) => Math.max(0, Math.min(1, value));

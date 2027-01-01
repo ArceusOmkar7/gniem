@@ -1,8 +1,8 @@
 export const QUAD_CLASS_LABELS: Record<number, { label: string; color: string }> = {
   1: { label: 'Verbal cooperation',  color: 'var(--color-coop)' },
   2: { label: 'Material cooperation', color: 'var(--color-coop)' },
-  3: { label: 'Verbal conflict',      color: 'var(--color-caution)' },
-  4: { label: 'Material conflict',    color: 'var(--color-conflict)' },
+  3: { label: 'Verbal conflict',      color: 'var(--color-clash)' },
+  4: { label: 'Material conflict',    color: 'var(--color-clash)' },
 };
 
 export const CAMEO_ROOT_LABELS: Record<string, string> = {

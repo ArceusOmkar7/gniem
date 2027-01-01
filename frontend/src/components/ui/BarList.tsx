@@ -6,17 +6,32 @@ export type BarListItem = {
   value: number;
   leading?: ReactNode;
   href?: string;
+  /** Change against the period before. Null: not listed then. */
+  change?: number | null;
+};
+
+const Change = ({ value }: { value: number | null | undefined }) => {
+  if (value === undefined) return null;
+  if (value === null) return <span className="text-xs text-ink-3">new</span>;
+  const percent = Math.round(value * 100);
+  return (
+    <span
+      className={`text-xs ${Math.abs(percent) >= 20 ? 'font-semibold text-ink' : 'text-ink-3'}`}
+      title="Against the period before"
+    >
+      {percent > 0 ? '+' : percent < 0 ? '−' : ''}
+      {Math.abs(percent)}%
+    </span>
+  );
 };
 
 /** Ranked values. The bar sits under the label so long names are never squeezed. */
 export const BarList = ({
   items,
   unit,
-  color = 'bg-accent',
 }: {
   items: BarListItem[];
   unit: string;
-  color?: string;
 }) => {
   const max = Math.max(1, ...items.map((item) => item.value));
   return (
@@ -38,13 +53,14 @@ export const BarList = ({
               ) : (
                 <span className="truncate text-ui text-ink">{item.label}</span>
               )}
-              <span className="text-ui text-ink-2 tabular-nums" title={`${item.value.toLocaleString()} ${unit}`}>
+              <span className="flex shrink-0 items-baseline gap-2 text-ui text-ink-2 tabular-nums" title={`${item.value.toLocaleString()} ${unit}`}>
+                <Change value={item.change} />
                 {item.value.toLocaleString()}
               </span>
             </div>
             <div className="mt-1.5 h-1 rounded-full bg-raised">
               <div
-                className={`h-full rounded-full opacity-75 ${color}`}
+                className="h-full rounded-full bg-volume"
                 style={{ width: `${(item.value / max) * 100}%` }}
               />
             </div>

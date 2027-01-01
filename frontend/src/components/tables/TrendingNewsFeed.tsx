@@ -52,6 +52,14 @@ export const TrendingNewsFeed = ({ category, title, themeCategory, className = '
   const { nameOf } = useCountries();
   const { data: trend } = useDailyTrend(themeCategory);
   const [sort, setSort] = useState<Sort>({ key: 'sql_date', descending: true });
+  const [hidden, setHidden] = useState<ReadonlySet<Kind>>(new Set());
+  const toggleKind = (kind: Kind) =>
+    setHidden((current) => {
+      const next = new Set(current);
+      if (!next.delete(kind)) next.add(kind);
+      // Hiding the last kind would leave nothing, so it brings them all back.
+      return next.size === Object.keys(KINDS).length ? new Set() : next;
+    });
   const [phoneRows, setPhoneRows] = useState(PHONE_ROWS);
   const [limit, setLimit] = useState(FETCH_SIZE);
   const onlyPopular = category === 'POPULAR' || themeCategory === 'POPULAR_NEWS';
@@ -89,14 +97,15 @@ export const TrendingNewsFeed = ({ category, title, themeCategory, className = '
 
   const events = useMemo<Event[]>(() => {
     const all: Event[] = byUnusual ? perCountry.events : data?.data ?? [];
-    const kept = onlyPopular ? all.filter((event) => Number(event.num_mentions ?? 0) > POPULAR_MENTIONS) : [...all];
+    const wanted = all.filter((event) => !hidden.has(kindOf(event)));
+    const kept = onlyPopular ? wanted.filter((event) => Number(event.num_mentions ?? 0) > POPULAR_MENTIONS) : wanted;
     const direction = sort.descending ? -1 : 1;
     return kept.sort(
       (a, b) =>
         direction * (sortValue(a, sort.key) - sortValue(b, sort.key)) ||
         sortValue(b, 'num_mentions') - sortValue(a, 'num_mentions')
     );
-  }, [data, byUnusual, perCountry.events, onlyPopular, sort]);
+  }, [data, byUnusual, perCountry.events, onlyPopular, hidden, sort]);
   const isLoading = byUnusual ? perCountry.isLoading : worldLoading;
 
   const mayHaveMore = !byUnusual && (data?.data?.length ?? 0) >= limit && limit < MAX_ROWS;
@@ -105,6 +114,7 @@ export const TrendingNewsFeed = ({ category, title, themeCategory, className = '
     setPhoneRows((value) => value + 12);
   };
 
+  const loaded = events.length;
   const total = (trend?.data ?? []).reduce((sum, day) => sum + day.total, 0);
 
   const heading = (key: SortKey, label: string, className = 'justify-end') => {
@@ -128,39 +138,43 @@ export const TrendingNewsFeed = ({ category, title, themeCategory, className = '
 
   return (
     <section aria-label={title} className={`@container flex min-h-0 min-w-0 flex-col bg-panel ${className}`}>
-      {/* The title sits in the first column heading, so the list starts a row sooner. */}
-      <div className={`${GRID} h-11 shrink-0 border-b border-line text-xs text-ink-3`}>
-        <span className="flex min-w-0 items-baseline gap-2 @max-xl:col-span-full">
-          <h2 className="flex min-w-0 text-base font-semibold tracking-[-0.005em] text-ink">
-            <span className="shrink-0">
-              {title}
-              {unusual && ` in ${unusual.length} countries`}
-            </span>
-            {scope && (
-              <span className="ml-[0.25em] flex min-w-0 gap-[0.25em]">
-                in <CountryName display={nameOf(scope)} code={scope} />
-              </span>
-            )}
-          </h2>
-          {total > 0 && events.length > 0 && !scope && !unusual && (
-            <span className="shrink-0 tabular-nums @max-xl:hidden">
-              {Math.min(events.length, total).toLocaleString()} of {total.toLocaleString()}
+      <header className="flex h-11 shrink-0 items-center justify-between gap-4 px-4 sm:px-5">
+        <h2 className="flex min-w-0 items-baseline text-base font-semibold tracking-[-0.005em] text-ink">
+          <span className="shrink-0">
+            {title}
+            {unusual && ` in ${unusual.length} countries`}
+          </span>
+          {scope && (
+            <span className="ml-[0.25em] flex min-w-0 gap-[0.25em]">
+              in <CountryName display={nameOf(scope)} code={scope} />
             </span>
           )}
-          {category === 'ALL' && (
-            <span
-              className={`ml-auto flex shrink-0 items-center gap-3 self-center @xl:ml-3 ${scope || unusual ? '@max-4xl:hidden' : ''}`}
-              aria-hidden="true"
-            >
-              {(Object.keys(KINDS) as Kind[]).map((kind) => (
-                <span key={kind} className="flex items-center gap-1.5">
-                  <KindMark kind={kind} />
-                  {kind === 'cooperative' ? 'Co-op' : KINDS[kind].label}
-                </span>
-              ))}
+          {total > 0 && loaded > 0 && (
+            <span className="ml-2 shrink-0 text-xs font-normal tracking-normal text-ink-3 tabular-nums @max-xl:hidden">
+              {Math.min(loaded, total).toLocaleString()} of {total.toLocaleString()}
             </span>
           )}
-        </span>
+        </h2>
+        {category === 'ALL' && (
+          <div role="group" aria-label="Kinds of event" className="-mr-2 flex shrink-0">
+            {(Object.keys(KINDS) as Kind[]).map((kind) => (
+              <button
+                key={kind}
+                type="button"
+                aria-pressed={!hidden.has(kind)}
+                onClick={() => toggleKind(kind)}
+                title={hidden.has(kind) ? `Show ${KINDS[kind].label.toLowerCase()} events` : `Hide ${KINDS[kind].label.toLowerCase()} events`}
+                className="flex h-7 items-center gap-1.5 rounded-control px-2 text-xs text-ink-2 transition-colors duration-150 hover:bg-raised aria-[pressed=false]:text-ink-3 aria-[pressed=false]:line-through aria-[pressed=false]:opacity-60 pointer-coarse:h-11"
+              >
+                <KindMark kind={kind} />
+                {kind === 'cooperative' ? 'Co-op' : KINDS[kind].label}
+              </button>
+            ))}
+          </div>
+        )}
+      </header>
+      <div className={`${GRID} h-7 shrink-0 border-b border-line text-xs text-ink-3 @max-xl:hidden`}>
+        <span>Headline</span>
         <span className={medium}>{scope ? 'Type' : 'Country'}</span>
         <span className={wide}>Source</span>
         {heading('sql_date', 'Date', 'hidden justify-end @xl:flex')}

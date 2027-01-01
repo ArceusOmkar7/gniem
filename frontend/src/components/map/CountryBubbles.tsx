@@ -42,7 +42,7 @@ export const CountryBubbles = ({
   /** "names" swaps the bubbles for small anchor dots, for reading a heatmap. */
   show?: 'bubbles' | 'names' | 'none';
 }) => {
-  const { isDarkTheme, onlyUnusual: filterUnusual } = useStore();
+  const { isDarkTheme, onlyUnusual: filterUnusual, selectedCountry } = useStore();
   const onlyUnusual = filterUnusual && data.features.some((feature) => feature.properties.unusual);
 
   // Rounded: often enough to look continuous, rarely enough to stay cheap.
@@ -53,8 +53,8 @@ export const CountryBubbles = ({
     const features = step < COMPACT_ZOOM ? data.features.filter((f) => standsOut(f.properties)) : data.features;
     const projection =
       lon !== undefined && lat !== undefined ? globeProjection(step, [lon, lat]) : flatProjection(step);
-    return layoutBubbles({ ...data, features }, projection, step, { bounds, reserved, namesOnly: show === 'names' });
-  }, [data, step, lon, lat, bounds, reserved, show]);
+    return layoutBubbles({ ...data, features }, projection, step, { bounds, reserved, namesOnly: show === 'names', focus: selectedCountry });
+  }, [data, step, lon, lat, bounds, reserved, selectedCountry, show]);
 
   const marks = show === 'bubbles' ? 'visible' : 'none';
   const names = show === 'none' ? 'none' : 'visible';

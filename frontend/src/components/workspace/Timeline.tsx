@@ -108,8 +108,8 @@ export const Timeline = ({ themeCategory, className = '' }: { themeCategory: str
               </span>
               {!onlyConflict &&
                 [
-                  { label: 'conflict', color: 'bg-conflict-fill', share: conflictShare },
-                  { label: 'other', color: 'bg-accent', share: 1 - conflictShare },
+                  { label: 'conflict', color: 'bg-clash', share: conflictShare },
+                  { label: 'other', color: 'bg-volume', share: 1 - conflictShare },
                 ].map((part) => (
                   <span key={part.label} className="ml-3">
                     <span className={`mr-1.5 inline-block size-2 rounded-[2px] ${part.color}`} />
@@ -163,12 +163,12 @@ export const Timeline = ({ themeCategory, className = '' }: { themeCategory: str
                 <div key={day.date || i} className="flex h-full flex-1 items-end px-px">
                   <div
                     className={`flex w-full flex-col justify-end overflow-hidden rounded-t-[2px] transition-opacity duration-150 ${
-                      active ? '' : hovered === i ? 'opacity-65' : 'opacity-40'
+                      active ? '' : hovered === i ? 'opacity-70' : 'opacity-45'
                     }`}
                     style={{ height: `${(day.total / peak) * 100}%` }}
                   >
-                    <div className="flex-1 bg-accent" />
-                    <div className="bg-conflict-fill" style={{ height: `${day.total ? (day.conflict / day.total) * 100 : 0}%` }} />
+                    <div className="flex-1 bg-volume" />
+                    <div className="bg-clash" style={{ height: `${day.total ? (day.conflict / day.total) * 100 : 0}%` }} />
                   </div>
                 </div>
               );
@@ -192,7 +192,7 @@ export const Timeline = ({ themeCategory, className = '' }: { themeCategory: str
                   aria-valuenow={edge === 'start' ? from : to}
                   aria-valuetext={formatDate(dayAt(edge === 'start' ? from : to))}
                   onKeyDown={onHandleKey(edge)}
-                  className={`absolute top-1/2 h-6 w-1 -translate-y-1/2 cursor-ew-resize rounded-full bg-ink before:absolute before:-inset-x-2.5 before:-inset-y-4 pointer-coarse:before:-inset-x-5 ${
+                  className={`absolute top-1/2 h-6 w-1 -translate-y-1/2 cursor-ew-resize rounded-full bg-accent before:absolute before:-inset-x-2.5 before:-inset-y-4 pointer-coarse:before:-inset-x-5 ${
                     edge === 'start' ? '-left-[2.5px]' : '-right-[2.5px]'
                   }`}
                 />

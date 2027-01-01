@@ -9,7 +9,7 @@ import { useDeltas, useThreats } from '../../hooks/useThreats';
 import { useStore } from '../../store/useStore';
 import { cleanGkgTheme, eventLabel } from '../../lib/gdelt-lookups';
 import { formatCompact, formatDate, formatDay, formatName, formatPercent, formatSigned, headlineFromUrl, hostname, shiftDate } from '../../lib/format';
-import { signText, threatParts, threatSeverity } from '../../lib/severity';
+import { threatParts, threatSeverity } from '../../lib/severity';
 import type { Event } from '../../types';
 import { PanelMessage } from '../ui/Panel';
 import { axisProps, cursorProps, yAxis } from '../../lib/chart';
@@ -37,7 +37,7 @@ const CountTooltip = ({ active, payload }: { active?: boolean; payload?: { paylo
   return (
     <ChartTooltip
       title={formatDate(point.date)}
-      rows={[{ label: 'Events', value: point.count.toLocaleString(), color: 'var(--color-accent)' }]}
+      rows={[{ label: 'Events', value: point.count.toLocaleString(), color: 'var(--color-volume)' }]}
     />
   );
 };
@@ -50,9 +50,9 @@ const ForecastTooltip = ({ active, payload }: { active?: boolean; payload?: { pa
       title={formatDate(point.date)}
       rows={
         point.observed != null
-          ? [{ label: 'Observed', value: (point.observed ?? 0).toLocaleString(), color: 'var(--color-conflict)' }]
+          ? [{ label: 'Observed', value: (point.observed ?? 0).toLocaleString(), color: 'var(--color-clash)' }]
           : [
-              { label: 'Expected', value: Math.round(point.predicted ?? 0).toLocaleString(), color: 'var(--color-conflict)' },
+              { label: 'Expected', value: Math.round(point.predicted ?? 0).toLocaleString(), color: 'var(--color-clash)' },
               { label: 'Likely range', value: (point.band ?? []).map((v) => Math.round(v).toLocaleString()).join(' – ') },
             ]
       }
@@ -195,7 +195,7 @@ export const RegionalDossier = ({ countryCode }: { countryCode: string }) => {
                   <dd className="mt-1.5">
                     <span className="block h-1 rounded-full bg-raised">
                       <span
-                        className={`block h-full rounded-full ${severity.bg}`}
+                        className="block h-full rounded-full bg-ink-3"
                         style={{ width: `${(part.points / part.of) * 100}%` }}
                       />
                     </span>
@@ -250,11 +250,11 @@ export const RegionalDossier = ({ countryCode }: { countryCode: string }) => {
                 <Area
                   type="linear"
                   dataKey="count"
-                  stroke="var(--color-accent)"
+                  stroke="var(--color-volume)"
                   strokeWidth={1.75}
-                  fill="var(--color-accent)"
+                  fill="var(--color-volume)"
                   fillOpacity={0.18}
-                  dot={{ r: 2.5, fill: 'var(--color-accent)', strokeWidth: 0, fillOpacity: 1 }}
+                  dot={{ r: 2.5, fill: 'var(--color-volume)', strokeWidth: 0, fillOpacity: 1 }}
                   isAnimationActive={false}
                 />
               </AreaChart>
@@ -286,7 +286,7 @@ export const RegionalDossier = ({ countryCode }: { countryCode: string }) => {
                     type="linear"
                     dataKey="band"
                     stroke="none"
-                    fill="var(--color-conflict)"
+                    fill="var(--color-clash)"
                     fillOpacity={0.14}
                     activeDot={false}
                     isAnimationActive={false}
@@ -297,7 +297,7 @@ export const RegionalDossier = ({ countryCode }: { countryCode: string }) => {
                   <Line
                     type="linear"
                     dataKey="observed"
-                    stroke="var(--color-conflict)"
+                    stroke="var(--color-clash)"
                     strokeWidth={1.75}
                     dot={false}
                     isAnimationActive={false}
@@ -305,7 +305,7 @@ export const RegionalDossier = ({ countryCode }: { countryCode: string }) => {
                   <Line
                     type="linear"
                     dataKey="predicted"
-                    stroke="var(--color-conflict)"
+                    stroke="var(--color-clash)"
                     strokeWidth={1.75}
                     strokeDasharray="5 3"
                     dot={false}
@@ -368,7 +368,7 @@ export const RegionalDossier = ({ countryCode }: { countryCode: string }) => {
                     </span>
                   </span>
                   <span
-                    className={`text-ui font-medium tabular-nums ${signText(event.goldstein_scale)}`}
+                    className="text-ui font-medium text-ink-2 tabular-nums"
                     title="Goldstein scale"
                   >
                     {formatSigned(event.goldstein_scale ?? 0)}

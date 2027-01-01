@@ -1,4 +1,4 @@
-import { COVERAGE_ROWS, useTopSources } from '../../hooks/useCoverage';
+import { COVERAGE_ROWS, useCoverageChange, useTopSources } from '../../hooks/useCoverage';
 import { BarList } from '../ui/BarList';
 import { Panel, PanelMessage, SkeletonRows } from '../ui/Panel';
 
@@ -10,6 +10,7 @@ export const TopSourcesPanel = ({
   className?: string;
 }) => {
   const { data, isError } = useTopSources(themeCategory);
+  const changeOf = useCoverageChange('sources', themeCategory);
 
   return (
     <Panel title="Top sources" note="events" className={className}>
@@ -26,6 +27,7 @@ export const TopSourcesPanel = ({
             key: item.name,
             label: item.name,
             value: item.count,
+            change: changeOf(item.name, item.count),
             href: `https://${item.name}`,
           }))}
         />

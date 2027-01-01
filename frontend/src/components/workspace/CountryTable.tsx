@@ -25,6 +25,7 @@ type Row = {
   events?: number;
   unusual?: UnusualCountry;
 };
+type Sort = { key: SortKey; descending: boolean };
 type SortKey = 'country' | 'score' | 'change' | 'conflict' | 'events' | 'usual';
 
 const ROW = 'grid items-center gap-x-2.5 px-4 sm:px-5';
@@ -88,7 +89,14 @@ export const CountryTable = ({ className = '' }: { className?: string }) => {
   const { threats, isError } = useThreats();
   const deltas = useDeltas();
   const { countries: unusual } = useUnusualActivity();
-  const [sort, setSort] = useState<{ key: SortKey; descending: boolean }>({ key: 'score', descending: true });
+  const [chosen, setChosen] = useState<Record<'all' | 'unusual', Sort>>({
+    all: { key: 'score', descending: true },
+    // That filter asks what stands out, so the answer comes first.
+    unusual: { key: 'usual', descending: true },
+  });
+  const view = onlyUnusual ? 'unusual' : 'all';
+  const sort = chosen[view];
+  const setSort = (next: Sort) => setChosen((current) => ({ ...current, [view]: next }));
   const [expanded, setExpanded] = useState(false);
 
   const rows = useMemo<Row[] | null>(() => {
@@ -146,8 +154,6 @@ export const CountryTable = ({ className = '' }: { className?: string }) => {
             type="button"
             aria-pressed={onlyUnusual}
             onClick={() => {
-              // The filter asks what stands out, so the answer comes first.
-              setSort({ key: onlyUnusual ? 'score' : 'usual', descending: true });
               setOnlyUnusual(!onlyUnusual);
             }}
             title={GLOSSARY.unusual}
